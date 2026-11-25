@@ -22,38 +22,33 @@
   flex-direction: column;
 }
 
-.profile-sidebar-brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-  padding-bottom: 27px;
-}
+/* STUDENTMART BRAND - TEXT ONLY */
 
-.profile-sidebar-logo {
-  width: 52px;
-  height: 52px;
-  background: #f7e4e5;
-  color: #064c50;
-  border-radius: 15px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 27px;
-  font-weight: 800;
+.profile-sidebar-brand {
+  display: block;
+  padding: 10px;
+  padding-bottom: 27px;
+  margin-bottom: 0;
+  background: transparent;
+  border: none;
 }
 
 .profile-sidebar-brand h2 {
-  font-size: 23px;
+  font-size: 25px;
+  font-weight: 800;
   margin: 0;
   color: white;
+  letter-spacing: 0.5px;
+}
+
+.profile-sidebar-logo {
+  display: none;
 }
 
 .profile-sidebar-heading {
   color: #b7d5d4;
   font-size: 13px;
-  margin: 65px 10px 22px;
+  margin: 45px 10px 22px;
   letter-spacing: 1px;
 }
 

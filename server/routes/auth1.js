@@ -2,7 +2,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
-import Student from "../models/Student.js";
+import Student from "../models/student.js";
 import User from "../models/user.js";
 
 const router = express.Router();
@@ -82,6 +82,13 @@ router.post("/login", async (req, res) => {
     if (!student) {
       return res.status(401).json({
         message: "Invalid email or password",
+      });
+    }
+
+    // CHECK WHETHER STUDENT IS BLOCKED
+    if (!student.isActive) {
+      return res.status(403).json({
+        message: "Your account has been blocked. Please contact Admin.",
       });
     }
 

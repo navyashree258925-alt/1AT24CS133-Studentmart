@@ -8,6 +8,12 @@ import Products from "./Components/products.jsx";
 import ProductForm from "./Components/ProductForm.jsx";
 import ProductDetails from "./Components/ProductDetails.jsx";
 import Cart from "./Components/Cart.jsx";
+import AdminDashboard from "./components/AdminDashboard.jsx";
+
+// NEW ORDER PAGES
+import Checkout from "./Components/Checkout.jsx";
+import MyOrders from "./Components/MyOrders.jsx";
+import AdminOrders from "./Components/AdminOrders.jsx";
 
 function isLoggedIn() {
   return Boolean(localStorage.getItem("token"));
@@ -22,7 +28,6 @@ function getUserRole() {
   }
 }
 
-// Protect pages that require login
 function ProtectedRoute({ children }) {
   if (!isLoggedIn()) {
     return <Navigate to="/" replace />;
@@ -31,16 +36,19 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-// Prevent logged-in users from opening Login/Register
 function PublicRoute({ children }) {
   if (isLoggedIn()) {
-    return <Navigate to="/dashboard" replace />;
+    return (
+      <Navigate
+        to={getUserRole() === "admin" ? "/admin" : "/dashboard"}
+        replace
+      />
+    );
   }
 
   return children;
 }
 
-// Only Admin can access Add Product
 function AdminRoute({ children }) {
   if (!isLoggedIn()) {
     return <Navigate to="/" replace />;
@@ -101,7 +109,6 @@ export default function App() {
         }
       />
 
-      {/* ADMIN ONLY */}
       <Route
         path="/add-product"
         element={
@@ -126,6 +133,46 @@ export default function App() {
           <ProtectedRoute>
             <Cart />
           </ProtectedRoute>
+        }
+      />
+
+      {/* NEW: CHECKOUT */}
+      <Route
+        path="/checkout"
+        element={
+          <ProtectedRoute>
+            <Checkout />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* NEW: STUDENT ORDERS */}
+      <Route
+        path="/my-orders"
+        element={
+          <ProtectedRoute>
+            <MyOrders />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* ADMIN DASHBOARD */}
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute>
+            <AdminDashboard />
+          </AdminRoute>
+        }
+      />
+
+      {/* NEW: ADMIN ORDER MANAGEMENT */}
+      <Route
+        path="/admin/orders"
+        element={
+          <AdminRoute>
+            <AdminOrders />
+          </AdminRoute>
         }
       />
 

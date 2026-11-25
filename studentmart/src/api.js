@@ -29,3 +29,5 @@ export async function api(path, options = {}) {
 
   return data;
 }
+
+export default api;

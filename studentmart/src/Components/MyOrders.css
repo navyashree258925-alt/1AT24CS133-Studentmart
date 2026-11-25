@@ -1,0 +1,248 @@
+* {
+  box-sizing: border-box;
+}
+
+.my-orders-page {
+  min-height: 100vh;
+  padding: 28px 15px;
+  background: linear-gradient(120deg, #1a2940, #080f1e);
+  color: #f8fafc;
+  font-family: Arial, sans-serif;
+}
+
+.my-orders-container {
+  max-width: 765px;
+  margin: 0 auto;
+}
+
+/* HEADER */
+
+.my-orders-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 22px;
+  margin-bottom: 25px;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #172338, #101a2e);
+  border: 1px solid #29364b;
+  box-shadow: 0 6px 12px #0005;
+}
+
+.my-orders-header h1 {
+  margin: 0 0 7px;
+  font-size: 23px;
+}
+
+.my-orders-header p {
+  color: #94a3b8;
+  margin: 0;
+  font-size: 13px;
+}
+
+.back-products-button {
+  background: #26364d;
+  color: white;
+  text-decoration: none;
+  padding: 11px 16px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: bold;
+  white-space: nowrap;
+  box-shadow: 0 4px 8px #0004;
+}
+
+.back-products-button:hover {
+  background: #344966;
+}
+
+/* ORDER LIST */
+
+.my-orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+/* ORDER CARD */
+
+.student-order-card {
+  background: linear-gradient(120deg, #192438, #111c30);
+  border: 1px solid #29364b;
+  border-radius: 15px;
+  padding: 17px 19px;
+  box-shadow: 0 5px 10px #0005;
+}
+
+/* ORDER HEADER */
+
+.student-order-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 13px;
+}
+
+.student-order-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.student-order-heading h3 {
+  color: #60a5fa;
+  font-size: 14px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.student-order-date {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.student-order-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 11px;
+  flex-shrink: 0;
+}
+
+/* STATUS BADGES */
+
+.student-status {
+  padding: 5px 11px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.student-status.placed {
+  color: #93c5fd;
+  background: #1e3a5f;
+  border: 1px solid #315c91;
+}
+
+.student-status.packed {
+  color: #facc15;
+  background: #493b15;
+  border: 1px solid #80651c;
+}
+
+.student-status.delivered {
+  color: #6ee7b7;
+  background: #123d35;
+  border: 1px solid #26745e;
+}
+
+/* PRICE */
+
+.student-order-price {
+  color: #34d399;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* DELIVERY ADDRESS */
+
+.student-delivery-details {
+  background: #0b1425;
+  border: 1px solid #263449;
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  color: #dbeafe;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.student-delivery-details strong {
+  color: #f8fafc;
+}
+
+/* ITEMS */
+
+.student-order-items {
+  color: #e2e8f0;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.student-order-items strong {
+  color: #f8fafc;
+}
+
+/* EMPTY AND LOADING */
+
+.empty-orders {
+  background: #192438;
+  border: 1px solid #29364b;
+  border-radius: 14px;
+  padding: 30px;
+  text-align: center;
+}
+
+.empty-orders h3 {
+  margin-top: 0;
+}
+
+.empty-orders p,
+.my-orders-message {
+  color: #cbd5e1;
+}
+
+.explore-products-button {
+  display: inline-block;
+  margin-top: 10px;
+  background: #2563eb;
+  color: white;
+  padding: 10px 17px;
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.my-orders-error {
+  background: #451a1a;
+  color: #fca5a5;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+/* MOBILE RESPONSIVE */
+
+@media (max-width: 600px) {
+  .my-orders-page {
+    padding: 15px 10px;
+  }
+
+  .my-orders-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .student-order-card {
+    padding: 14px;
+  }
+
+  .student-order-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .student-order-right {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .student-order-heading {
+    gap: 7px;
+  }
+}

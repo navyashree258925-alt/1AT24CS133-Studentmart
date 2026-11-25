@@ -3,6 +3,44 @@ import { Link, useParams } from "react-router-dom";
 import { api, API_URL } from "../api.js";
 import Logout from "./Logout.jsx";
 
+const BACKEND_URL = API_URL.replace(/\/api\/?$/, "");
+
+// Backup images for products
+function getFallbackImage(name) {
+  const productName = String(name || "").toLowerCase();
+
+  if (productName.includes("scientific calculator")) {
+    return "https://ik.imagekit.io/fepy/cdn/catalog/product/7/0/70707-pcs-1.jpg";
+  }
+
+  if (productName.includes("calculator")) {
+    return "https://i5-images.massmart.co.za/asr/e0505684-d4c1-40b1-949b-3b18b3c82034.282513c7e5f8f6440689aa0c2b341cb0.jpeg?odnBg=FFFFFF&odnHeight=636&odnWidth=694";
+  }
+
+  if (
+    productName.includes("graph book") ||
+    productName.includes("notebook") ||
+    productName.includes("study book")
+  ) {
+    return "https://s.alicdn.com/@sc04/kf/He5c22793e6d242ba96dedaf2e5bbf4ad3/China-Stationery-Cheap-Bulk-Wholesale-Custom-School-Student-Classmate-Notebooks.jpg";
+  }
+
+  return "";
+}
+
+// Convert image path into complete backend URL
+function getProductImage(imageUrl) {
+  if (!imageUrl) return "";
+
+  const savedImage = String(imageUrl).trim();
+
+  if (/^https?:\/\//i.test(savedImage)) {
+    return savedImage;
+  }
+
+  return `${BACKEND_URL}${savedImage.startsWith("/") ? "" : "/"}${savedImage}`;
+}
+
 export default function ProductDetails() {
   const { id } = useParams();
 
@@ -10,21 +48,19 @@ export default function ProductDetails() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [imageFailed, setImageFailed] = useState(false);
 
   const [cartCount, setCartCount] = useState(() => {
     try {
       const cart = JSON.parse(localStorage.getItem("cart") || "[]");
 
-      return cart.reduce(
-        (total, item) => total + Number(item.quantity || 1),
-        0,
-      );
+      return Array.isArray(cart)
+        ? cart.reduce((total, item) => total + Number(item.quantity || 1), 0)
+        : 0;
     } catch {
       return 0;
     }
   });
-
-  const BACKEND_URL = API_URL.replace(/\/api\/?$/, "");
 
   const student = (() => {
     try {
@@ -34,33 +70,19 @@ export default function ProductDetails() {
     }
   })();
 
-  // CONVERT IMAGE PATH INTO COMPLETE URL
-  function getProductImage() {
-    if (!product?.imageUrl) {
-      return "";
-    }
-
-    const savedImage = product.imageUrl.trim();
-
-    if (/^https?:\/\//i.test(savedImage)) {
-      return savedImage;
-    }
-
-    const imagePath = savedImage.startsWith("/")
-      ? savedImage
-      : `/${savedImage}`;
-
-    return `${BACKEND_URL}${imagePath}`;
-  }
-
-  // UPDATE CART COUNT WHEN CART CHANGES IN ANOTHER TAB
+  // UPDATE CART COUNT
   useEffect(() => {
     function updateCartCount() {
       try {
         const cart = JSON.parse(localStorage.getItem("cart") || "[]");
 
         setCartCount(
-          cart.reduce((total, item) => total + Number(item.quantity || 1), 0),
+          Array.isArray(cart)
+            ? cart.reduce(
+                (total, item) => total + Number(item.quantity || 1),
+                0,
+              )
+            : 0,
         );
       } catch {
         setCartCount(0);
@@ -68,9 +90,11 @@ export default function ProductDetails() {
     }
 
     window.addEventListener("storage", updateCartCount);
+    window.addEventListener("cartUpdated", updateCartCount);
 
     return () => {
       window.removeEventListener("storage", updateCartCount);
+      window.removeEventListener("cartUpdated", updateCartCount);
     };
   }, []);
 
@@ -80,7 +104,10 @@ export default function ProductDetails() {
 
     async function fetchProduct() {
       try {
+        setLoading(true);
         setError("");
+        setProduct(null);
+        setImageFailed(false);
 
         const data = await api(`/products/${id}`);
 
@@ -114,20 +141,22 @@ export default function ProductDetails() {
 
     try {
       const savedCart = JSON.parse(localStorage.getItem("cart") || "[]");
-
       const cart = Array.isArray(savedCart) ? savedCart : [];
 
       const existing = cart.find((item) => item._id === product._id);
 
+      const productImage =
+        getProductImage(product.imageUrl) || getFallbackImage(product.name);
+
       if (existing) {
-        if (Number(existing.quantity) >= Number(product.stock)) {
+        if (Number(existing.quantity || 1) >= Number(product.stock)) {
           setError("Maximum available stock reached.");
           setMessage("");
           return;
         }
 
         existing.quantity = Number(existing.quantity || 1) + 1;
-        existing.imageUrl = getProductImage();
+        existing.imageUrl = productImage;
         existing.price = Number(product.price);
         existing.stock = Number(product.stock);
       } else {
@@ -137,13 +166,14 @@ export default function ProductDetails() {
           price: Number(product.price),
           quantity: 1,
           stock: Number(product.stock),
-          imageUrl: getProductImage(),
+          imageUrl: productImage,
         });
       }
 
       localStorage.setItem("cart", JSON.stringify(cart));
 
       window.dispatchEvent(new Event("storage"));
+      window.dispatchEvent(new Event("cartUpdated"));
 
       setCartCount(
         cart.reduce((total, item) => total + Number(item.quantity || 1), 0),
@@ -157,21 +187,62 @@ export default function ProductDetails() {
     }
   }
 
-  const imageUrl = getProductImage();
+  // PRODUCT IMAGE
+  const imageUrl = product
+    ? getProductImage(product.imageUrl) || getFallbackImage(product.name)
+    : "";
+
+  // Handle broken image and try backup
+  function handleImageError(event) {
+    const image = event.currentTarget;
+    const fallback = getFallbackImage(product?.name);
+
+    if (
+      fallback &&
+      image.src !== fallback &&
+      !image.dataset.fallbackAttempted
+    ) {
+      image.dataset.fallbackAttempted = "true";
+      image.src = fallback;
+      return;
+    }
+
+    setImageFailed(true);
+  }
 
   return (
     <div className="workspace">
       {/* SIDEBAR */}
       <aside className="sidebar">
-        <div className="sidebar-brand-box">
-          <div className="sidebar-logo-icon">S</div>
-          <h2 className="sidebar-brand">StudentMart</h2>
+        {/* STUDENTMART BRAND - TEXT ONLY */}
+        <div
+          className="sidebar-brand-box"
+          style={{
+            background: "transparent",
+            boxShadow: "none",
+            padding: "10px 6px",
+          }}
+        >
+          <h2
+            className="sidebar-brand"
+            style={{
+              color: "#ffffff",
+              background: "transparent",
+              boxShadow: "none",
+              fontSize: "24px",
+              fontWeight: "bold",
+              margin: 0,
+            }}
+          >
+            StudentMart
+          </h2>
         </div>
 
         <p className="sidebar-heading">STUDENT WORKSPACE</p>
 
         <nav className="sidebar-nav">
           <Link to="/dashboard">📊 Dashboard</Link>
+
           <Link to="/profile">👤 My Profile</Link>
 
           <Link to="/products" className="active">
@@ -181,6 +252,8 @@ export default function ProductDetails() {
           <Link to="/add-product">➕ Add Product</Link>
 
           <Link to="/cart">🛒 Shopping Cart ({cartCount})</Link>
+
+          <Link to="/my-orders">📋 My Orders</Link>
         </nav>
 
         <div className="sidebar-logout">
@@ -214,29 +287,28 @@ export default function ProductDetails() {
           ) : (
             <div className="product-info">
               {/* PRODUCT IMAGE */}
-              {imageUrl ? (
+              {imageUrl && !imageFailed ? (
                 <img
                   src={imageUrl}
                   alt={product.name}
                   className="product-image"
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
+                  onError={handleImageError}
                 />
               ) : (
                 <div className="product-image-placeholder">
-                  No Image Available
+                  📦
+                  <p>No Image Available</p>
                 </div>
               )}
 
               <h2>{product.name}</h2>
 
               <p className="product-price">
-                ₹{Number(product.price).toFixed(2)}
+                ₹{(Number(product.price) || 0).toFixed(2)}
               </p>
 
               <p>
-                <strong>Category:</strong> {product.category}
+                <strong>Category:</strong> {product.category || "Not specified"}
               </p>
 
               <p>

@@ -29,7 +29,7 @@ function getFallbackImage(product) {
   return "";
 }
 
-// Get product image
+// Get complete product image URL
 function getProductImage(product) {
   const savedImage = String(product.imageUrl || "").trim();
 
@@ -48,7 +48,7 @@ function getProductImage(product) {
   return getFallbackImage(product);
 }
 
-// Use actual MongoDB price
+// Get actual MongoDB price
 function getProductPrice(product) {
   const price = Number(product.price);
   return Number.isFinite(price) ? price : 0;
@@ -78,7 +78,7 @@ export default function Products() {
   const [message, setMessage] = useState("");
   const [deletingId, setDeletingId] = useState("");
 
-  // Load ALL products from MongoDB
+  // Load products from MongoDB
   useEffect(() => {
     let active = true;
 
@@ -152,30 +152,32 @@ export default function Products() {
   // Add product to cart
   function addToCart(product) {
     try {
-      const cart = JSON.parse(localStorage.getItem("cart") || "[]");
-
+      const savedCart = JSON.parse(localStorage.getItem("cart") || "[]");
+      const cart = Array.isArray(savedCart) ? savedCart : [];
       const existingItem = cart.find((item) => item._id === product._id);
+      const productImage = getProductImage(product);
 
       if (existingItem) {
-        existingItem.quantity = (existingItem.quantity || 1) + 1;
+        existingItem.quantity = Number(existingItem.quantity || 1) + 1;
         existingItem.price = getProductPrice(product);
-        existingItem.imageUrl = getProductImage(product);
+        existingItem.imageUrl = productImage;
+        existingItem.stock = Number(product.stock);
       } else {
         cart.push({
           _id: product._id,
           name: product.name,
           price: getProductPrice(product),
-          stock: product.stock,
+          stock: Number(product.stock),
           quantity: 1,
-          imageUrl: getProductImage(product),
+          imageUrl: productImage,
         });
       }
 
       localStorage.setItem("cart", JSON.stringify(cart));
-
       setMessage(`${product.name} added to cart successfully!`);
 
       window.dispatchEvent(new Event("cartUpdated"));
+      window.dispatchEvent(new Event("storage"));
 
       setTimeout(() => setMessage(""), 2500);
     } catch {
@@ -194,9 +196,7 @@ export default function Products() {
       `Are you sure you want to delete ${product.name}?`,
     );
 
-    if (!confirmed) {
-      return;
-    }
+    if (!confirmed) return;
 
     try {
       setDeletingId(product._id);
@@ -249,12 +249,28 @@ export default function Products() {
     <div className="workspace products-workspace">
       {/* SIDEBAR */}
       <aside className="sidebar">
-        <div className="sidebar-brand-box">
-          <div className="sidebar-logo-icon">S</div>
-
-          <div>
-            <h2 className="sidebar-brand">StudentMart</h2>
-          </div>
+        {/* STUDENTMART BRAND - NO S LOGO */}
+        <div
+          className="sidebar-brand-box"
+          style={{
+            background: "transparent",
+            boxShadow: "none",
+            padding: "10px 6px",
+          }}
+        >
+          <h2
+            className="sidebar-brand"
+            style={{
+              color: "#ffffff",
+              background: "transparent",
+              boxShadow: "none",
+              fontSize: "24px",
+              fontWeight: "bold",
+              margin: 0,
+            }}
+          >
+            StudentMart
+          </h2>
         </div>
 
         <p className="sidebar-heading">MENU</p>
@@ -283,9 +299,7 @@ export default function Products() {
         <header className="products-header">
           <div>
             <span className="products-eyebrow">STUDENTMART</span>
-
             <h1>Available Products</h1>
-
             <p>Find the stationery and study products you need.</p>
           </div>
 
@@ -308,7 +322,6 @@ export default function Products() {
         <div className="products-toolbar">
           <div className="search-box">
             <span>⌕</span>
-
             <input
               type="text"
               placeholder="Search products..."
@@ -368,9 +381,7 @@ export default function Products() {
                   <div className="product-image-wrapper">
                     <div
                       className="product-placeholder"
-                      style={{
-                        display: imageUrl ? "none" : "flex",
-                      }}
+                      style={{ display: imageUrl ? "none" : "flex" }}
                     >
                       <span>📦</span>
                       <small>Image unavailable</small>

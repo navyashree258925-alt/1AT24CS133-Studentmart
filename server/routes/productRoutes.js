@@ -5,7 +5,7 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 
-import Product from "../models/Product.js";
+import Product from "../models/product.js";
 import authMiddleware from "../middleware/authmiddleware.js";
 
 const router = express.Router();
@@ -20,7 +20,12 @@ if (!fs.existsSync(uploadDirectory)) {
   fs.mkdirSync(uploadDirectory, { recursive: true });
 }
 
-// Check whether the logged-in user is an Admin
+// Escape special characters in search
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Admin-only middleware
 function adminOnly(req, res, next) {
   if (req.user?.role !== "admin") {
     return res.status(403).json({
@@ -40,7 +45,6 @@ const storage = multer.diskStorage({
 
   filename: (req, file, cb) => {
     const extension = path.extname(file.originalname).toLowerCase();
-
     const uniqueName =
       Date.now() + "-" + Math.round(Math.random() * 1e9) + extension;
 
@@ -74,16 +78,14 @@ router.get("/", async (req, res) => {
     const filter = {};
 
     if (search && search.trim()) {
-      const safeSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const safeSearch = escapeRegex(search.trim());
       const searchRegex = new RegExp(safeSearch, "i");
 
       filter.$or = [{ name: searchRegex }, { description: searchRegex }];
     }
 
     if (category && category !== "All") {
-      const safeCategory = category
-        .trim()
-        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const safeCategory = escapeRegex(category.trim());
 
       filter.category = {
         $regex: `^${safeCategory}$`,
@@ -277,8 +279,8 @@ router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
       });
     }
 
-    // Delete uploaded image from the uploads folder
-    if (product.imageUrl && product.imageUrl.startsWith("/uploads/")) {
+    // Delete uploaded image
+    if (product.imageUrl?.startsWith("/uploads/")) {
       const imageName = path.basename(product.imageUrl);
       const imagePath = path.join(uploadDirectory, imageName);
 

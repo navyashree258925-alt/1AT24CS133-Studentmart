@@ -1,5 +1,5 @@
 const express = require("express");
-const Student = require("../models/Student.js");
+const Student = require("../models/student.js");
 const authMiddleware = require("../middleware/authmiddleware.js");
 
 const router = express.Router();

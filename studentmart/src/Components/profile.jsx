@@ -254,7 +254,6 @@ export default function Profile() {
       {/* SIDEBAR */}
       <aside className="profile-sidebar">
         <div className="profile-sidebar-brand">
-          <div className="profile-sidebar-logo">S</div>
           <h2>StudentMart</h2>
         </div>
 

@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { api } from "../api.js";
-import Logout from "./Logout.jsx";
 import "./Profile.css";
 
 const YEARS = ["1st Year", "2nd Year", "3rd Year", "4th Year"];
@@ -37,7 +35,6 @@ export default function Profile() {
 
   const [saving, setSaving] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
-  const [cartCount, setCartCount] = useState(0);
 
   // LOAD STUDENT PROFILE
   useEffect(() => {
@@ -76,29 +73,6 @@ export default function Profile() {
 
     return () => {
       active = false;
-    };
-  }, []);
-
-  // UPDATE CART COUNT
-  useEffect(() => {
-    const updateCartCount = () => {
-      try {
-        const cart = JSON.parse(localStorage.getItem("cart") || "[]");
-
-        setCartCount(
-          cart.reduce((total, item) => total + Number(item.quantity || 1), 0),
-        );
-      } catch {
-        setCartCount(0);
-      }
-    };
-
-    updateCartCount();
-
-    window.addEventListener("storage", updateCartCount);
-
-    return () => {
-      window.removeEventListener("storage", updateCartCount);
     };
   }, []);
 
@@ -250,36 +224,25 @@ export default function Profile() {
   }
 
   return (
-    <div className="profile-workspace">
-      {/* SIDEBAR */}
-      <aside className="profile-sidebar">
-        <div className="profile-sidebar-brand">
-          <h2>StudentMart</h2>
-        </div>
-
-        <p className="profile-sidebar-heading">STUDENT WORKSPACE</p>
-
-        <nav className="profile-sidebar-nav">
-          <Link to="/dashboard">📊 Dashboard</Link>
-
-          <Link to="/profile" className="active">
-            👤 My Profile
-          </Link>
-
-          <Link to="/products">📦 Available Products</Link>
-
-          <Link to="/add-product">➕ Add Product</Link>
-
-          <Link to="/cart">🛒 Shopping Cart ({cartCount})</Link>
-        </nav>
-
-        <div className="profile-sidebar-logout">
-          <Logout />
-        </div>
-      </aside>
-
-      {/* MAIN CONTENT */}
-      <main className="profile-content">
+    <div
+      className="profile-workspace"
+      style={{
+        display: "block",
+        width: "100%",
+        minWidth: 0,
+        minHeight: "100vh",
+      }}
+    >
+      {/* MAIN CONTENT - SIDEBAR REMOVED */}
+      <main
+        className="profile-content"
+        style={{
+          marginLeft: 0,
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+        }}
+      >
         {/* PAGE HEADER */}
         <div className="profile-topbar">
           <h1>My Profile</h1>
@@ -417,7 +380,6 @@ export default function Profile() {
               </div>
             </form>
           ) : (
-            /* DISPLAY STUDENT DETAILS */
             <div className="profile-grid">
               <div className="profile-item">
                 <label>USN</label>

@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
-import Logout from "./Logout.jsx";
 import "./Dashboard.css";
 
-// Safely read saved user information
 function getSavedUser(key) {
   try {
     return JSON.parse(localStorage.getItem(key) || "{}");
@@ -13,23 +11,16 @@ function getSavedUser(key) {
   }
 }
 
-// Get product stock
 function getStock(product) {
   const stock = Number(product.stock);
   return Number.isFinite(stock) ? stock : 0;
 }
 
-// Get product price
 function getPrice(product) {
-  if (product.name?.trim().toLowerCase() === "scientific calculator") {
-    return 899;
-  }
-
   const price = Number(product.price);
   return Number.isFinite(price) ? price : 0;
 }
 
-// Product table component
 function ProductTable({ items, showPrice = true }) {
   if (!items || items.length === 0) {
     return <div className="stat-detail-empty">No products found.</div>;
@@ -46,7 +37,6 @@ function ProductTable({ items, showPrice = true }) {
             <th>Stock</th>
           </tr>
         </thead>
-
         <tbody>
           {items.map((product, index) => (
             <tr key={product._id || index}>
@@ -68,12 +58,10 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [selectedStat, setSelectedStat] = useState("");
 
-  // Get saved login information
   const student = getSavedUser("student");
   const admin = getSavedUser("admin");
   const savedUser = getSavedUser("user");
 
-  // Identify logged-in account
   const role = String(
     localStorage.getItem("role") ||
       savedUser.role ||
@@ -84,15 +72,12 @@ export default function Dashboard() {
 
   const isAdmin = role === "admin";
 
-  // Fetch products from MongoDB
+  // Load products
   useEffect(() => {
     let active = true;
 
     async function fetchProducts() {
       try {
-        setLoading(true);
-        setError("");
-
         const data = await api("/products");
 
         const allProducts = Array.isArray(data)
@@ -103,6 +88,7 @@ export default function Dashboard() {
 
         if (active) {
           setProducts(allProducts);
+          setError("");
         }
       } catch (err) {
         if (active) {
@@ -122,7 +108,6 @@ export default function Dashboard() {
     };
   }, []);
 
-  // Dashboard statistics
   const totalProducts = products.length;
 
   const unitsInStock = products.reduce(
@@ -164,7 +149,6 @@ export default function Dashboard() {
     }
   });
 
-  // Update cart count when cart changes
   useEffect(() => {
     function updateCartCount() {
       try {
@@ -214,7 +198,6 @@ export default function Dashboard() {
     },
   ];
 
-  // Display selected statistic details
   function renderStatDetails() {
     if (selectedStat === "total") {
       return <ProductTable items={products} />;
@@ -259,128 +242,104 @@ export default function Dashboard() {
     statistics.find((item) => item.id === selectedStat)?.title || "";
 
   return (
-    <div className="workspace">
-      {/* SIDEBAR */}
-      <aside className="sidebar">
-        <div className="sidebar-logo">
-          <h2>StudentMart</h2>
-          <p>Campus Shopping</p>
+    <main
+      className="dashboard-main"
+      style={{
+        marginLeft: 0,
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
+      }}
+    >
+      <section className="welcome-banner">
+        <h1>Welcome to StudentMart!</h1>
+        <p>Manage your campus shopping activities from one place.</p>
+      </section>
+
+      <section className="dashboard-section">
+        <div className="section-heading">
+          <h2>Dashboard Overview</h2>
+          <p>Click a card to view its details.</p>
         </div>
 
-        <nav className="sidebar-nav">
-          <Link to="/dashboard" className="active">
-            Dashboard
-          </Link>
-
-          {/* ADMIN DASHBOARD - ADMIN ONLY */}
-          {isAdmin && <Link to="/admin">Admin Dashboard</Link>}
-
-          <Link to="/profile">My Profile</Link>
-
-          <Link to="/products">Products</Link>
-
-          {isAdmin && <Link to="/add-product">Add Product</Link>}
-
-          {!isAdmin && <Link to="/cart">Shopping Cart ({cartCount})</Link>}
-        </nav>
-
-        <div className="sidebar-logout">
-          <Logout />
-        </div>
-      </aside>
-
-      {/* MAIN CONTENT */}
-      <main className="dashboard-main">
-        <section className="welcome-banner">
-          <h1>Welcome to StudentMart!</h1>
-          <p>Manage your campus shopping activities from one place.</p>
-        </section>
-
-        <section className="dashboard-section">
-          <div className="section-heading">
-            <h2>Dashboard Overview</h2>
-            <p>Click a card to view its details.</p>
-          </div>
-
-          {loading ? (
-            <p>Loading dashboard statistics...</p>
-          ) : error ? (
-            <p className="error-message">{error}</p>
-          ) : (
-            <div className="stats-grid">
-              {statistics.map((stat) => (
-                <button
-                  type="button"
-                  key={stat.id}
-                  className={`stat-card ${
-                    selectedStat === stat.id ? "selected" : ""
-                  }`}
-                  onClick={() =>
-                    setSelectedStat(selectedStat === stat.id ? "" : stat.id)
-                  }
-                >
-                  <h3>{stat.title}</h3>
-                  <div className="stat-number">{stat.value}</div>
-                  <p>{stat.description}</p>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {selectedStat && !loading && !error && (
-          <section className="stat-details">
-            <div className="stat-details-header">
-              <h2>{selectedTitle}</h2>
-
+        {loading ? (
+          <p>Loading dashboard statistics...</p>
+        ) : error ? (
+          <p className="error-message">{error}</p>
+        ) : (
+          <div className="stats-grid">
+            {statistics.map((stat) => (
               <button
                 type="button"
-                className="stat-details-close"
-                onClick={() => setSelectedStat("")}
+                key={stat.id}
+                className={`stat-card ${
+                  selectedStat === stat.id ? "selected" : ""
+                }`}
+                onClick={() =>
+                  setSelectedStat(selectedStat === stat.id ? "" : stat.id)
+                }
               >
-                Close
+                <h3>{stat.title}</h3>
+                <div className="stat-number">{stat.value}</div>
+                <p>{stat.description}</p>
               </button>
-            </div>
-
-            {renderStatDetails()}
-          </section>
+            ))}
+          </div>
         )}
+      </section>
 
-        <section className="dashboard-section">
-          <div className="section-heading">
-            <h2>Quick Actions</h2>
-            <p>Choose what you want to do next.</p>
+      {selectedStat && !loading && !error && (
+        <section className="stat-details">
+          <div className="stat-details-header">
+            <h2>{selectedTitle}</h2>
+
+            <button
+              type="button"
+              className="stat-details-close"
+              onClick={() => setSelectedStat("")}
+            >
+              Close
+            </button>
           </div>
 
-          <div className="actions-grid">
-            <Link to="/products" className="action-card">
-              <h3>Browse Products</h3>
-              <p>Explore available products.</p>
-            </Link>
-
-            {isAdmin ? (
-              <Link to="/add-product" className="action-card">
-                <h3>Add a Product</h3>
-                <p>Add new products to StudentMart.</p>
-              </Link>
-            ) : (
-              <Link to="/cart" className="action-card">
-                <h3>Shopping Cart</h3>
-                <p>View your selected products ({cartCount}).</p>
-              </Link>
-            )}
-
-            <Link to="/profile" className="action-card">
-              <h3>My Profile</h3>
-              <p>View and update your profile.</p>
-            </Link>
-          </div>
+          {renderStatDetails()}
         </section>
+      )}
 
-        <footer className="dashboard-footer">
-          <p>© {new Date().getFullYear()} StudentMart. All rights reserved.</p>
-        </footer>
-      </main>
-    </div>
+      <section className="dashboard-section">
+        <div className="section-heading">
+          <h2>Quick Actions</h2>
+          <p>Choose what you want to do next.</p>
+        </div>
+
+        <div className="actions-grid">
+          <Link to="/products" className="action-card">
+            <h3>Browse Products</h3>
+            <p>Explore available products.</p>
+          </Link>
+
+          <Link to="/add-product" className="action-card">
+            <h3>Add a Product</h3>
+            <p>Add new products to StudentMart.</p>
+          </Link>
+
+          {!isAdmin && (
+            <Link to="/cart" className="action-card">
+              <h3>Shopping Cart</h3>
+              <p>View your selected products ({cartCount}).</p>
+            </Link>
+          )}
+
+          <Link to="/profile" className="action-card">
+            <h3>My Profile</h3>
+            <p>View and update your profile.</p>
+          </Link>
+        </div>
+      </section>
+
+      <footer className="dashboard-footer">
+        <p>© {new Date().getFullYear()} StudentMart. All rights reserved.</p>
+      </footer>
+    </main>
   );
 }

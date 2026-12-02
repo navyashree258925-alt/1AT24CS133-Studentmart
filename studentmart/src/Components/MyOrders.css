@@ -5,8 +5,8 @@
 .my-orders-page {
   min-height: 100vh;
   padding: 28px 15px;
-  background: linear-gradient(120deg, #1a2940, #080f1e);
-  color: #f8fafc;
+  background: #ddf2e9;
+  color: #064c50;
   font-family: Arial, sans-serif;
 }
 
@@ -25,24 +25,25 @@
   padding: 22px;
   margin-bottom: 25px;
   border-radius: 16px;
-  background: linear-gradient(120deg, #172338, #101a2e);
-  border: 1px solid #29364b;
-  box-shadow: 0 6px 12px #0005;
+  background: #f2faf6;
+  border: 1px solid #c6e5d8;
+  box-shadow: 0 5px 12px rgba(6, 76, 80, 0.1);
 }
 
 .my-orders-header h1 {
   margin: 0 0 7px;
   font-size: 23px;
+  color: #064c50;
 }
 
 .my-orders-header p {
-  color: #94a3b8;
+  color: #527c72;
   margin: 0;
   font-size: 13px;
 }
 
 .back-products-button {
-  background: #26364d;
+  background: #064c50;
   color: white;
   text-decoration: none;
   padding: 11px 16px;
@@ -50,11 +51,12 @@
   font-size: 13px;
   font-weight: bold;
   white-space: nowrap;
-  box-shadow: 0 4px 8px #0004;
+  box-shadow: 0 4px 8px rgba(6, 76, 80, 0.15);
+  transition: 0.2s;
 }
 
 .back-products-button:hover {
-  background: #344966;
+  background: #08716d;
 }
 
 /* ORDER LIST */
@@ -68,11 +70,11 @@
 /* ORDER CARD */
 
 .student-order-card {
-  background: linear-gradient(120deg, #192438, #111c30);
-  border: 1px solid #29364b;
+  background: #e7f5ee;
+  border: 1px solid #c6e5d8;
   border-radius: 15px;
   padding: 17px 19px;
-  box-shadow: 0 5px 10px #0005;
+  box-shadow: 0 5px 10px rgba(6, 76, 80, 0.08);
 }
 
 /* ORDER HEADER */
@@ -94,14 +96,14 @@
 }
 
 .student-order-heading h3 {
-  color: #60a5fa;
+  color: #087a75;
   font-size: 14px;
   margin: 0;
   white-space: nowrap;
 }
 
 .student-order-date {
-  color: #94a3b8;
+  color: #66877d;
   font-size: 11px;
 }
 
@@ -124,94 +126,104 @@
 }
 
 .student-status.placed {
-  color: #93c5fd;
-  background: #1e3a5f;
-  border: 1px solid #315c91;
+  color: #176b8a;
+  background: #d9f0f5;
+  border: 1px solid #a8dce8;
 }
 
 .student-status.packed {
-  color: #facc15;
-  background: #493b15;
-  border: 1px solid #80651c;
+  color: #91620b;
+  background: #fff3d5;
+  border: 1px solid #ebd28d;
 }
 
 .student-status.delivered {
-  color: #6ee7b7;
-  background: #123d35;
-  border: 1px solid #26745e;
+  color: #14734e;
+  background: #d5f2e3;
+  border: 1px solid #a5ddbe;
 }
 
 /* PRICE */
 
 .student-order-price {
-  color: #34d399;
+  color: #07845b;
   font-size: 15px;
+  font-weight: bold;
   white-space: nowrap;
 }
 
 /* DELIVERY ADDRESS */
 
 .student-delivery-details {
-  background: #0b1425;
-  border: 1px solid #263449;
+  background: #f5fbf7;
+  border: 1px solid #c9e5d8;
   border-radius: 9px;
   padding: 10px 12px;
   margin-bottom: 10px;
-  color: #dbeafe;
+  color: #315f55;
   font-size: 11px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .student-delivery-details strong {
-  color: #f8fafc;
+  color: #064c50;
 }
 
 /* ITEMS */
 
 .student-order-items {
-  color: #e2e8f0;
+  color: #315f55;
   font-size: 11px;
   line-height: 1.6;
   margin: 0;
 }
 
 .student-order-items strong {
-  color: #f8fafc;
+  color: #064c50;
 }
 
 /* EMPTY AND LOADING */
 
 .empty-orders {
-  background: #192438;
-  border: 1px solid #29364b;
+  background: #f2faf6;
+  border: 1px solid #c6e5d8;
   border-radius: 14px;
   padding: 30px;
   text-align: center;
+  color: #064c50;
+  box-shadow: 0 5px 10px rgba(6, 76, 80, 0.08);
 }
 
 .empty-orders h3 {
   margin-top: 0;
+  color: #064c50;
 }
 
 .empty-orders p,
 .my-orders-message {
-  color: #cbd5e1;
+  color: #527c72;
 }
 
 .explore-products-button {
   display: inline-block;
   margin-top: 10px;
-  background: #2563eb;
+  background: #08716d;
   color: white;
   padding: 10px 17px;
   text-decoration: none;
   border-radius: 8px;
+  transition: 0.2s;
+}
+
+.explore-products-button:hover {
+  background: #064c50;
 }
 
 .my-orders-error {
-  background: #451a1a;
-  color: #fca5a5;
+  background: #fce8e8;
+  color: #a52a2a;
+  border: 1px solid #f2c2c2;
   padding: 12px;
   border-radius: 8px;
 }

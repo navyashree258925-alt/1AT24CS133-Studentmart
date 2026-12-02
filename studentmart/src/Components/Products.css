@@ -613,3 +613,112 @@
     padding: 16px;
   }
 }
+
+/* =====================================
+   ADMIN MANAGE PRODUCTS PAGE
+===================================== */
+
+/* Admin content fills the space beside AdminLayout sidebar */
+.admin-products-content {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Admin page heading and Add Product button */
+.admin-products-content .products-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.admin-products-content .products-add-button {
+  margin-top: 0;
+  padding: 13px 20px;
+  border: none;
+  border-radius: 10px;
+  background: #064c50;
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-products-content .products-add-button:hover {
+  background: #08766e;
+}
+
+/* Admin search, category, sorting and refresh */
+.admin-products-content .products-toolbar {
+  grid-template-columns: minmax(220px, 1fr) 180px 180px auto;
+  align-items: center;
+}
+
+.admin-products-content .products-toolbar button {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid #eadede;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #064c50;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-products-content .products-toolbar button:hover {
+  background: #f5e1e1;
+}
+
+/* Admin product cards */
+.admin-products-content .product-card {
+  height: 100%;
+}
+
+/* Red Delete Product button - admin only */
+.admin-delete-product-button {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 10px;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  background: #d9364f;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.admin-delete-product-button:hover {
+  background: #b91f39;
+}
+
+.admin-delete-product-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Admin tablet layout */
+@media (max-width: 1100px) {
+  .admin-products-content .products-toolbar {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Admin mobile layout */
+@media (max-width: 700px) {
+  .admin-products-content {
+    padding: 24px 16px;
+  }
+
+  .admin-products-content .products-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-products-content .products-header {
+    align-items: flex-start;
+  }
+}

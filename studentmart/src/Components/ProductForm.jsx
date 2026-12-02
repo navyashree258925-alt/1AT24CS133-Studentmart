@@ -1,9 +1,15 @@
-import { useState, useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
-import Logout from "./Logout.jsx";
 
 export default function ProductForm() {
+  const { id } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const isEditing = Boolean(id);
+  const isAdminPage = location.pathname.startsWith("/admin");
+
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [category, setCategory] = useState("");
@@ -16,11 +22,10 @@ export default function ProductForm() {
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [cartCount, setCartCount] = useState(0);
+  const [fetching, setFetching] = useState(isEditing);
 
   const fileInputRef = useRef(null);
   const previewUrlRef = useRef("");
-  const navigate = useNavigate();
 
   const student = (() => {
     try {
@@ -30,24 +35,48 @@ export default function ProductForm() {
     }
   })();
 
+  // LOAD PRODUCT FOR EDITING
   useEffect(() => {
-    function updateCartCount() {
+    if (!isEditing) return;
+
+    let active = true;
+
+    async function loadProduct() {
       try {
-        const cart = JSON.parse(localStorage.getItem("cart") || "[]");
-        setCartCount(
-          cart.reduce((total, item) => total + Number(item.quantity || 1), 0),
-        );
-      } catch {
-        setCartCount(0);
+        const data = await api(`/products/${id}`);
+        const product = data.product || data;
+
+        if (!active) return;
+
+        setName(product.name || "");
+        setPrice(String(product.price ?? ""));
+        setCategory(product.category || "");
+        setStock(String(product.stock ?? ""));
+        setDescription(product.description || "");
+
+        const existingImage =
+          product.imageUrl || product.image || product.imagePath || "";
+
+        setImageUrl(existingImage);
+        setImagePreview(existingImage);
+        setError("");
+      } catch (err) {
+        if (active) {
+          setError(err.message || "Unable to load product.");
+        }
+      } finally {
+        if (active) setFetching(false);
       }
     }
 
-    updateCartCount();
-    window.addEventListener("storage", updateCartCount);
+    loadProduct();
 
-    return () => window.removeEventListener("storage", updateCartCount);
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [id, isEditing]);
 
+  // CLEAN UP IMAGE PREVIEW
   useEffect(() => {
     return () => {
       if (previewUrlRef.current) {
@@ -56,10 +85,13 @@ export default function ProductForm() {
     };
   }, []);
 
+  // IMAGE URL CHANGE
   function handleUrlChange(e) {
-    const url = e.target.value.trim();
+    const url = e.target.value;
 
-    setImageUrl(e.target.value);
+    setImageUrl(url);
+    setImageFile(null);
+    setImagePreview(url);
     setError("");
 
     if (previewUrlRef.current) {
@@ -67,15 +99,12 @@ export default function ProductForm() {
       previewUrlRef.current = "";
     }
 
-    setImageFile(null);
-
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-
-    setImagePreview(url);
   }
 
+  // IMAGE FILE UPLOAD
   function handleImageChange(e) {
     const file = e.target.files?.[0];
 
@@ -114,6 +143,7 @@ export default function ProductForm() {
     setImagePreview(preview);
   }
 
+  // SAVE PRODUCT
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
@@ -140,7 +170,7 @@ export default function ProductForm() {
       return;
     }
 
-    if (!imageFile && !imageUrl.trim()) {
+    if (!isEditing && !imageFile && !imageUrl.trim()) {
       setError("Please paste an image URL or select an image file.");
       return;
     }
@@ -153,9 +183,7 @@ export default function ProductForm() {
           throw new Error();
         }
       } catch {
-        setError(
-          "Please enter a valid image URL starting with http:// or https://.",
-        );
+        setError("Please enter a valid image URL.");
         return;
       }
     }
@@ -166,19 +194,19 @@ export default function ProductForm() {
       const formData = new FormData();
 
       formData.append("name", name.trim());
-      formData.append("price", numericPrice);
+      formData.append("price", String(numericPrice));
       formData.append("category", category.trim());
-      formData.append("stock", numericStock);
+      formData.append("stock", String(numericStock));
       formData.append("description", description.trim());
 
       if (imageFile) {
         formData.append("image", imageFile);
-      } else {
+      } else if (imageUrl.trim()) {
         formData.append("imageUrl", imageUrl.trim());
       }
 
-      const data = await api("/products", {
-        method: "POST",
+      const data = await api(isEditing ? `/products/${id}` : "/products", {
+        method: isEditing ? "PUT" : "POST",
         body: formData,
       });
 
@@ -187,176 +215,169 @@ export default function ProductForm() {
         previewUrlRef.current = "";
       }
 
-      navigate("/products", {
+      // RETURN TO THE CORRECT PRODUCTS PAGE
+      const destination = isAdminPage ? "/admin/products" : "/products";
+
+      navigate(destination, {
         state: {
-          message: data.message || "Product added successfully!",
+          message:
+            data.message ||
+            (isEditing
+              ? "Product updated successfully!"
+              : "Product added successfully!"),
         },
       });
     } catch (err) {
-      setError(err.message || "Unable to add product.");
+      setError(err.message || "Unable to save product.");
     } finally {
       setLoading(false);
     }
   }
 
+  if (fetching) {
+    return <div className="workspace-content">Loading product...</div>;
+  }
+
   return (
-    <div className="workspace">
-      <aside className="sidebar">
-        <div className="sidebar-brand-box">
-          <div className="sidebar-logo-icon">S</div>
-          <h2 className="sidebar-brand">StudentMart</h2>
-        </div>
+    <main className="workspace-content">
+      <div className="topbar">
+        <h1>{isEditing ? "Edit Product" : "Add New Product"}</h1>
 
-        <p className="sidebar-heading">STUDENT WORKSPACE</p>
+        {!isAdminPage && student?.usn && (
+          <span className="usn-badge">{student.usn}</span>
+        )}
+      </div>
 
-        <nav className="sidebar-nav">
-          <Link to="/dashboard">📊 Dashboard</Link>
-          <Link to="/profile">👤 My Profile</Link>
-          <Link to="/products">📦 Available Products</Link>
-          <Link to="/add-product" className="active">
-            ➕ Add Product
-          </Link>
-          <Link to="/cart">🛒 Shopping Cart ({cartCount})</Link>
-        </nav>
+      {error && <div className="alert alert-error">{error}</div>}
 
-        <div className="sidebar-logout">
-          <Logout />
-        </div>
-      </aside>
+      <div className="workspace-card" style={{ maxWidth: "700px" }}>
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label>Product Name *</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Enter product name"
+              required
+            />
+          </div>
 
-      <main className="workspace-content">
-        <div className="topbar">
-          <h1>Add New Product</h1>
-          {student?.usn && <span className="usn-badge">{student.usn}</span>}
-        </div>
+          <div className="form-group">
+            <label>Price (₹) *</label>
+            <input
+              type="number"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              min="0.01"
+              step="0.01"
+              placeholder="Enter price"
+              required
+            />
+          </div>
 
-        {error && <div className="alert alert-error">{error}</div>}
+          <div className="form-group">
+            <label>Category *</label>
+            <input
+              type="text"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              placeholder="Example: books, stationery"
+              required
+            />
+          </div>
 
-        <div className="workspace-card" style={{ maxWidth: "700px" }}>
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label>Product Name *</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter product name"
-                required
+          <div className="form-group">
+            <label>Stock Available *</label>
+            <input
+              type="number"
+              value={stock}
+              onChange={(e) => setStock(e.target.value)}
+              min="0"
+              step="1"
+              placeholder="Enter available quantity"
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Product Image URL</label>
+            <input
+              type="url"
+              value={imageUrl}
+              onChange={handleUrlChange}
+              placeholder="https://example.com/product-image.jpg"
+            />
+            <small style={{ color: "#64748b" }}>
+              Paste a direct link to an image, or select an image below.
+            </small>
+          </div>
+
+          <div style={{ textAlign: "center", margin: "12px 0" }}>
+            <strong>OR</strong>
+          </div>
+
+          <div className="form-group">
+            <label>Choose Image From Computer</label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={handleImageChange}
+            />
+            <small style={{ color: "#64748b" }}>
+              JPG, PNG, WEBP or GIF. Maximum 5 MB.
+            </small>
+          </div>
+
+          {imagePreview && (
+            <div style={{ margin: "15px 0" }}>
+              <p>Image Preview:</p>
+              <img
+                src={imagePreview}
+                alt="Product preview"
+                onError={() =>
+                  setError(
+                    "This image cannot be displayed. Check the image link.",
+                  )
+                }
+                style={{
+                  width: "180px",
+                  height: "150px",
+                  objectFit: "contain",
+                  border: "1px solid #ddd",
+                  borderRadius: "8px",
+                  padding: "8px",
+                }}
               />
             </div>
+          )}
 
-            <div className="form-group">
-              <label>Price (₹) *</label>
-              <input
-                type="number"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                min="0.01"
-                step="0.01"
-                placeholder="Enter price"
-                required
-              />
-            </div>
+          <div className="form-group">
+            <label>Description *</label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe your product"
+              rows="3"
+              required
+            />
+          </div>
 
-            <div className="form-group">
-              <label>Category *</label>
-              <input
-                type="text"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                placeholder="Example: books, stationery"
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Stock Available *</label>
-              <input
-                type="number"
-                value={stock}
-                onChange={(e) => setStock(e.target.value)}
-                min="0"
-                step="1"
-                placeholder="Enter available quantity"
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Paste Product Image URL</label>
-              <input
-                type="url"
-                value={imageUrl}
-                onChange={handleUrlChange}
-                placeholder="https://example.com/product-image.jpg"
-              />
-              <small style={{ color: "#64748b" }}>
-                Paste a direct link to an image.
-              </small>
-            </div>
-
-            <div style={{ textAlign: "center", margin: "12px 0" }}>
-              <strong>OR</strong>
-            </div>
-
-            <div className="form-group">
-              <label>Choose Image From Computer</label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={handleImageChange}
-              />
-              <small style={{ color: "#64748b" }}>
-                JPG, PNG, WEBP or GIF. Maximum 5 MB.
-              </small>
-            </div>
-
-            {imagePreview && (
-              <div style={{ margin: "15px 0" }}>
-                <p>Image Preview:</p>
-                <img
-                  src={imagePreview}
-                  alt="Product preview"
-                  onError={() =>
-                    setError(
-                      "This image URL cannot be displayed. Please check the link.",
-                    )
-                  }
-                  style={{
-                    width: "180px",
-                    height: "150px",
-                    objectFit: "contain",
-                    border: "1px solid #ddd",
-                    borderRadius: "8px",
-                    padding: "8px",
-                  }}
-                />
-              </div>
-            )}
-
-            <div className="form-group">
-              <label>Description *</label>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe your product"
-                rows="3"
-                required
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={loading}
-              style={{ padding: "10px 24px" }}
-            >
-              {loading ? "Adding Product..." : "Add Product"}
-            </button>
-          </form>
-        </div>
-      </main>
-    </div>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={loading}
+            style={{ padding: "10px 24px" }}
+          >
+            {loading
+              ? "Saving..."
+              : isEditing
+                ? "Update Product"
+                : "Add Product"}
+          </button>
+        </form>
+      </div>
+    </main>
   );
 }

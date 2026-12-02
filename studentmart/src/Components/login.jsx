@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 
-export default function Login() {
-  const [loginType, setLoginType] = useState("");
+export default function Login({ defaultLoginType = "" }) {
+  const [loginType, setLoginType] = useState(defaultLoginType);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -58,21 +58,21 @@ export default function Login() {
         role: loginType,
       };
 
-      // Store common login information
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(user));
       localStorage.setItem("role", loginType);
 
-      // Keep existing account storage compatible
       if (loginType === "student") {
         localStorage.setItem("student", JSON.stringify(data.student));
         localStorage.removeItem("admin");
+
+        navigate("/dashboard", { replace: true });
       } else {
         localStorage.setItem("admin", JSON.stringify(data.admin));
         localStorage.removeItem("student");
-      }
 
-      navigate("/dashboard", { replace: true });
+        navigate("/admin", { replace: true });
+      }
     } catch (error) {
       setError(error.message || "Unable to connect to server.");
     } finally {
@@ -85,24 +85,20 @@ export default function Login() {
       <div className="auth-card">
         <div
           style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "12px",
-            marginBottom: "24px",
+            textAlign: "center",
+            marginBottom: "25px",
           }}
         >
-          <div className="sidebar-logo-icon">S</div>
-
-          <div>
-            <div style={{ fontWeight: "700", fontSize: "20px" }}>
-              StudentMart
-            </div>
-            <small style={{ color: "#888" }}>Your student space</small>
-          </div>
+          <h2 style={{ color: "#09615c" }}>StudentMart</h2>
+          <p>Your Campus Shopping Destination</p>
         </div>
 
-        <div style={{ textAlign: "center", marginBottom: "25px" }}>
+        <div
+          style={{
+            textAlign: "center",
+            marginBottom: "25px",
+          }}
+        >
           <div
             style={{
               color: "#176F65",
@@ -115,36 +111,38 @@ export default function Login() {
             WELCOME BACK
           </div>
 
-          <h2 style={{ marginBottom: "8px" }}>Welcome back!</h2>
-
+          <h2>Welcome back!</h2>
           <p>Sign in to continue to your portal.</p>
         </div>
 
         {!loginType && (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: "12px",
-              marginBottom: "10px",
-            }}
-          >
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => selectLogin("student")}
-            >
-              Student Login
-            </button>
+          <>
+            <h3 style={{ textAlign: "center" }}>Choose Login Type</h3>
 
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => selectLogin("admin")}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "12px",
+              }}
             >
-              Admin Login
-            </button>
-          </div>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => selectLogin("student")}
+              >
+                Student Login
+              </button>
+
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => selectLogin("admin")}
+              >
+                Admin Login
+              </button>
+            </div>
+          </>
         )}
 
         {loginType && (
@@ -209,23 +207,36 @@ export default function Login() {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => selectLogin("")}
-              style={{
-                display: "block",
-                margin: "18px auto 0",
-                background: "transparent",
-                border: "none",
-                color: "#176F65",
-                cursor: "pointer",
-                fontWeight: "600",
-              }}
-            >
-              ← Back to login options
-            </button>
+            {!defaultLoginType && (
+              <button
+                type="button"
+                onClick={() => selectLogin("")}
+                style={{
+                  display: "block",
+                  margin: "18px auto 0",
+                  background: "transparent",
+                  border: "none",
+                  color: "#176F65",
+                  cursor: "pointer",
+                  fontWeight: "600",
+                }}
+              >
+                ← Back to login options
+              </button>
+            )}
           </>
         )}
+
+        <div
+          style={{
+            textAlign: "center",
+            marginTop: "20px",
+          }}
+        >
+          <Link to="/" style={{ color: "#176F65" }}>
+            ← Back to Home
+          </Link>
+        </div>
       </div>
     </div>
   );

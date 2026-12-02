@@ -1,0 +1,105 @@
+.student-layout {
+  display: flex;
+  min-height: 100vh;
+  background: #f4f7f7;
+  font-family: Arial, sans-serif;
+}
+
+.student-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 260px;
+  min-width: 260px;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: 25px 18px;
+  background: #064c50;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+}
+
+.student-sidebar-brand {
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.student-sidebar-brand h2 {
+  margin: 0;
+  font-size: 25px;
+  color: white;
+}
+
+.student-sidebar-brand p {
+  margin-top: 7px;
+  color: #c5e4e2;
+  font-size: 13px;
+}
+
+.student-sidebar-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.student-menu-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 8px;
+  color: white;
+  text-decoration: none;
+  font-size: 15px;
+  transition: background 0.2s ease;
+}
+
+.student-menu-link:hover,
+.student-menu-link.active {
+  background: #08777a;
+  color: white;
+}
+
+.student-logout {
+  margin-top: auto;
+  padding: 13px;
+  border: none;
+  border-radius: 8px;
+  background: #b83232;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.student-logout:hover {
+  background: #922626;
+}
+
+.student-main-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  margin-left: 260px;
+  padding: 25px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 700px) {
+  .student-sidebar {
+    width: 205px;
+    min-width: 205px;
+    padding: 20px 12px;
+  }
+
+  .student-main-content {
+    margin-left: 205px;
+    padding: 15px;
+  }
+
+  .student-menu-link {
+    font-size: 13px;
+    padding: 11px 9px;
+  }
+}

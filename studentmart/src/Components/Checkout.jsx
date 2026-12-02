@@ -11,6 +11,35 @@ function getCart() {
   }
 }
 
+function getCity(place) {
+  return (
+    place.city ||
+    place.town ||
+    place.village ||
+    place.municipality ||
+    place.city_district ||
+    ""
+  );
+}
+
+function getCompleteAddress(place) {
+  const parts = [
+    place.house_number,
+    place.road,
+    place.neighbourhood,
+    place.suburb,
+    place.village,
+    place.town,
+    place.city,
+    place.state_district,
+    place.state,
+    place.postcode,
+    place.country,
+  ];
+
+  return [...new Set(parts.filter(Boolean))].join(", ");
+}
+
 export default function Checkout() {
   const navigate = useNavigate();
 
@@ -22,6 +51,8 @@ export default function Checkout() {
     address: "",
     city: "",
     pincode: "",
+    latitude: "",
+    longitude: "",
   });
 
   const [message, setMessage] = useState("");
@@ -42,84 +73,103 @@ export default function Checkout() {
 
   function useLiveAddress() {
     if (!navigator.geolocation) {
-      setMessage("Location is not supported by this browser.");
+      setMessage(
+        "Your browser does not support location detection. Please enter your address manually.",
+      );
       return;
     }
 
     setLocationLoading(true);
-    setMessage("Requesting your current location...");
+    setMessage("Detecting your location...");
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const latitude = position.coords.latitude;
         const longitude = position.coords.longitude;
+        const accuracy = position.coords.accuracy;
 
-        try {
-          setMessage("Finding your complete delivery address...");
-
-          const response = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
-            {
-              headers: {
-                "Accept-Language": "en",
-              },
-            },
+        if (accuracy > 1000) {
+          setMessage(
+            `Location accuracy is approximately ${Math.round(
+              accuracy,
+            )} metres. This is not accurate enough to fill your delivery address. Please enter your address manually or try your mobile phone.`,
           );
 
+          setLocationLoading(false);
+          return;
+        }
+
+        try {
+          setMessage("Finding your address...");
+
+          const url = new URL("https://nominatim.openstreetmap.org/reverse");
+
+          url.searchParams.set("format", "jsonv2");
+          url.searchParams.set("lat", latitude);
+          url.searchParams.set("lon", longitude);
+          url.searchParams.set("zoom", "18");
+          url.searchParams.set("addressdetails", "1");
+
+          const response = await fetch(url.toString(), {
+            headers: {
+              "Accept-Language": "en",
+            },
+          });
+
           if (!response.ok) {
-            throw new Error("Unable to convert your location into an address.");
+            throw new Error(
+              "Address service is unavailable. Please enter your address manually.",
+            );
           }
 
           const data = await response.json();
           const place = data.address || {};
 
-          const completeAddress = data.display_name || "";
+          if (place.country_code?.toLowerCase() !== "in") {
+            throw new Error(
+              "The detected location is not in India. Please enter your address manually.",
+            );
+          }
 
-          const city =
-            place.city ||
-            place.town ||
-            place.village ||
-            place.municipality ||
-            place.county ||
-            "";
+          const city = getCity(place);
+          const completeAddress = getCompleteAddress(place);
+
+          if (!completeAddress || !city) {
+            throw new Error(
+              "Complete address could not be detected. Please enter it manually.",
+            );
+          }
 
           setAddress((old) => ({
             ...old,
-            address: completeAddress || old.address,
-            city: city || old.city,
-            pincode: place.postcode || old.pincode,
+            address: completeAddress,
+            city,
+            pincode: place.postcode || "",
             latitude,
             longitude,
           }));
 
           setMessage(
-            "Your complete address was detected. Please verify the details before placing your order.",
+            `Location detected with approximately ${Math.round(
+              accuracy,
+            )} metres accuracy. Please verify the address before ordering.`,
           );
         } catch (error) {
-          setAddress((old) => ({
-            ...old,
-            latitude,
-            longitude,
-          }));
-
-          setMessage(
-            error.message ||
-              "Location detected, but the address could not be retrieved. Please enter it manually.",
-          );
+          setMessage(error.message || "Unable to detect your address.");
         } finally {
           setLocationLoading(false);
         }
       },
       (error) => {
         let errorMessage =
-          "Unable to get your location. Please enter your address manually.";
+          "Unable to detect location. Please enter your address manually.";
 
         if (error.code === 1) {
           errorMessage =
-            "Location permission was denied. Allow location access in your browser settings and try again.";
+            "Location permission denied. Please allow location access.";
         } else if (error.code === 2) {
           errorMessage =
-            "Your current location could not be detected. Please try again.";
+            "Your device could not determine your location. Please enter your address manually.";
         } else if (error.code === 3) {
           errorMessage = "Location request timed out. Please try again.";
         }
@@ -129,7 +179,7 @@ export default function Checkout() {
       },
       {
         enableHighAccuracy: true,
-        timeout: 15000,
+        timeout: 30000,
         maximumAge: 0,
       },
     );
@@ -140,6 +190,17 @@ export default function Checkout() {
 
     if (cart.length === 0) {
       setMessage("Your cart is empty.");
+      return;
+    }
+
+    if (
+      !address.name.trim() ||
+      !address.phone.trim() ||
+      !address.address.trim() ||
+      !address.city.trim() ||
+      !address.pincode.trim()
+    ) {
+      setMessage("Please fill in all delivery details.");
       return;
     }
 
@@ -161,9 +222,9 @@ export default function Checkout() {
       });
 
       localStorage.removeItem("cart");
+      window.dispatchEvent(new Event("cartUpdated"));
 
       setMessage(result.message || "Order placed successfully!");
-
       navigate("/my-orders");
     } catch (error) {
       setMessage(error.message || "Unable to place your order.");
@@ -181,10 +242,7 @@ export default function Checkout() {
 
         <button
           type="button"
-          style={{
-            ...styles.location,
-            opacity: locationLoading ? 0.7 : 1,
-          }}
+          style={styles.location}
           onClick={useLiveAddress}
           disabled={locationLoading}
         >
@@ -194,27 +252,56 @@ export default function Checkout() {
         {message && <p style={styles.message}>{message}</p>}
 
         <form onSubmit={placeOrder}>
-          {["name", "phone", "address", "city", "pincode"].map((field) => (
-            <input
-              key={field}
-              style={styles.input}
-              name={field}
-              placeholder={
-                field === "name"
-                  ? "Full Name"
-                  : field === "phone"
-                    ? "Phone Number"
-                    : field === "address"
-                      ? "Complete Delivery Address"
-                      : field === "city"
-                        ? "City"
-                        : "Pincode"
-              }
-              value={address[field]}
-              onChange={updateField}
-              required
-            />
-          ))}
+          <label style={styles.label}>Full Name</label>
+          <input
+            style={styles.input}
+            name="name"
+            placeholder="Enter your full name"
+            value={address.name}
+            onChange={updateField}
+            required
+          />
+
+          <label style={styles.label}>Phone Number</label>
+          <input
+            style={styles.input}
+            name="phone"
+            type="tel"
+            placeholder="Enter phone number"
+            value={address.phone}
+            onChange={updateField}
+            required
+          />
+
+          <label style={styles.label}>Complete Delivery Address</label>
+          <textarea
+            style={styles.textarea}
+            name="address"
+            placeholder="House number, street, locality, state and country"
+            value={address.address}
+            onChange={updateField}
+            required
+          />
+
+          <label style={styles.label}>City / Town</label>
+          <input
+            style={styles.input}
+            name="city"
+            placeholder="Enter city"
+            value={address.city}
+            onChange={updateField}
+            required
+          />
+
+          <label style={styles.label}>PIN Code</label>
+          <input
+            style={styles.input}
+            name="pincode"
+            placeholder="Enter PIN code"
+            value={address.pincode}
+            onChange={updateField}
+            required
+          />
 
           <h3>Total: ₹{total.toFixed(2)}</h3>
 
@@ -241,6 +328,7 @@ const styles = {
     minHeight: "100vh",
     background: "#f1f5f9",
     padding: "35px 15px",
+    boxSizing: "border-box",
   },
 
   card: {
@@ -252,13 +340,32 @@ const styles = {
     boxShadow: "0 4px 15px #0001",
   },
 
+  label: {
+    display: "block",
+    marginTop: "12px",
+    fontWeight: "600",
+    color: "#334155",
+  },
+
   input: {
     width: "100%",
     padding: "13px",
-    margin: "9px 0",
+    margin: "7px 0",
     border: "1px solid #ccc",
     borderRadius: "7px",
     boxSizing: "border-box",
+  },
+
+  textarea: {
+    width: "100%",
+    minHeight: "90px",
+    padding: "13px",
+    margin: "7px 0",
+    border: "1px solid #ccc",
+    borderRadius: "7px",
+    boxSizing: "border-box",
+    resize: "vertical",
+    fontFamily: "Arial, sans-serif",
   },
 
   location: {
@@ -274,7 +381,7 @@ const styles = {
   message: {
     fontSize: "13px",
     color: "#334155",
-    lineHeight: 1.5,
+    lineHeight: 1.6,
   },
 
   submit: {

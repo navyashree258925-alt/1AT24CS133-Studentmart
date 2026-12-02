@@ -1,238 +1,252 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import "./AdminDashboard.css";
 
 function AdminDashboard() {
-  const navigate = useNavigate();
+  const [statistics, setStatistics] = useState({
+    totalProducts: 0,
+    totalStudents: 0,
+    totalOrders: 0,
+    pendingOrders: 0,
+  });
 
-  const [students, setStudents] = useState([]);
+  const [recentOrders, setRecentOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
 
-  const loadStudents = async () => {
+  // LOAD ADMIN DASHBOARD DATA
+  const loadDashboard = async () => {
     try {
       setLoading(true);
       setError("");
 
-      const data = await api("/student/admin/all");
-      setStudents(data.students || []);
+      const data = await api("/admin/dashboard");
+
+      setStatistics({
+        totalProducts: data.statistics?.totalProducts ?? 0,
+        totalStudents: data.statistics?.totalStudents ?? 0,
+        totalOrders: data.statistics?.totalOrders ?? 0,
+        pendingOrders: data.statistics?.pendingOrders ?? 0,
+      });
+
+      setRecentOrders(data.recentOrders || []);
     } catch (err) {
-      setError(err.message || "Unable to load students");
+      setError(err.message || "Unable to load dashboard");
     } finally {
       setLoading(false);
     }
   };
 
+  // LOAD DATA WHEN PAGE OPENS
   useEffect(() => {
-    let cancelled = false;
+    let ignore = false;
 
-    const fetchStudents = async () => {
+    const fetchDashboard = async () => {
       try {
-        const data = await api("/student/admin/all");
+        const data = await api("/admin/dashboard");
 
-        if (!cancelled) {
-          setStudents(data.students || []);
+        if (!ignore) {
+          setStatistics({
+            totalProducts: data.statistics?.totalProducts ?? 0,
+            totalStudents: data.statistics?.totalStudents ?? 0,
+            totalOrders: data.statistics?.totalOrders ?? 0,
+            pendingOrders: data.statistics?.pendingOrders ?? 0,
+          });
+
+          setRecentOrders(data.recentOrders || []);
           setError("");
         }
       } catch (err) {
-        if (!cancelled) {
-          setError(err.message || "Unable to load students");
+        if (!ignore) {
+          setError(err.message || "Unable to load dashboard");
         }
       } finally {
-        if (!cancelled) {
+        if (!ignore) {
           setLoading(false);
         }
       }
     };
 
-    fetchStudents();
+    fetchDashboard();
 
     return () => {
-      cancelled = true;
+      ignore = true;
     };
   }, []);
 
-  const updateStatus = async (student) => {
-    try {
-      setMessage("");
-      setError("");
-
-      const data = await api(`/student/admin/${student._id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          isActive: !student.isActive,
-        }),
-      });
-
-      setMessage(data.message || "Student status updated");
-      await loadStudents();
-    } catch (err) {
-      setError(err.message || "Unable to update student");
-    }
+  const formatAmount = (amount) => {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 2,
+    }).format(amount || 0);
   };
 
-  const deleteStudent = async (student) => {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete ${student.name}'s account?`,
-    );
+  const formatDate = (date) => {
+    if (!date) return "-";
 
-    if (!confirmed) return;
-
-    try {
-      setMessage("");
-      setError("");
-
-      const data = await api(`/student/admin/${student._id}`, {
-        method: "DELETE",
-      });
-
-      setMessage(data.message || "Student deleted successfully");
-      await loadStudents();
-    } catch (err) {
-      setError(err.message || "Unable to delete student");
-    }
-  };
-
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("student");
-    localStorage.removeItem("user");
-    localStorage.removeItem("role");
-
-    navigate("/");
+    return new Date(date).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
   };
 
   return (
-    <div className="admin-layout">
-      <aside className="admin-sidebar">
-        <h2>StudentMart</h2>
+    <div className="admin-main">
+      {/* DASHBOARD HEADER */}
+      <header className="admin-header">
+        <div>
+          <h1>Admin Dashboard</h1>
+          <p>Welcome to your StudentMart overview</p>
+        </div>
 
-        <p className="admin-label">ADMIN PANEL</p>
-
-        <Link to="/admin" className="admin-link active">
-          Dashboard
-        </Link>
-
-        <Link to="/admin/users" className="admin-link">
-          Manage Users
-        </Link>
-
-        <Link to="/admin/orders" className="admin-link">
-          Manage Orders
-        </Link>
-
-        <Link to="/products" className="admin-link">
-          Products
-        </Link>
-
-        <button className="admin-logout" onClick={logout}>
-          Logout
+        <button
+          onClick={loadDashboard}
+          className="refresh-button"
+          disabled={loading}
+        >
+          {loading ? "Loading..." : "Refresh"}
         </button>
-      </aside>
+      </header>
 
-      <main className="admin-main">
-        <header className="admin-header">
+      {/* ERROR MESSAGE */}
+      {error && <div className="admin-error">{error}</div>}
+
+      {/* STATISTICS */}
+      <section className="admin-stats">
+        <div className="admin-stat-card products-stat">
+          <div className="stat-icon">📦</div>
           <div>
-            <h1>Admin Dashboard</h1>
-            <p>Manage your StudentMart students</p>
+            <h3>Total Products</h3>
+            <p>{loading ? "..." : statistics.totalProducts}</p>
           </div>
+        </div>
 
-          <button onClick={loadStudents} className="refresh-button">
-            Refresh
-          </button>
-        </header>
-
-        <section className="admin-stats">
-          <div className="admin-stat-card">
+        <div className="admin-stat-card students-stat">
+          <div className="stat-icon">👨‍🎓</div>
+          <div>
             <h3>Total Students</h3>
-            <p>{students.length}</p>
+            <p>{loading ? "..." : statistics.totalStudents}</p>
           </div>
+        </div>
 
-          <div className="admin-stat-card">
-            <h3>Active Students</h3>
-            <p>{students.filter((s) => s.isActive).length}</p>
+        <div className="admin-stat-card orders-stat">
+          <div className="stat-icon">🛒</div>
+          <div>
+            <h3>Total Orders</h3>
+            <p>{loading ? "..." : statistics.totalOrders}</p>
           </div>
+        </div>
 
-          <div className="admin-stat-card">
-            <h3>Blocked Students</h3>
-            <p>{students.filter((s) => !s.isActive).length}</p>
+        <div className="admin-stat-card pending-stat">
+          <div className="stat-icon">⏳</div>
+          <div>
+            <h3>Pending Orders</h3>
+            <p>{loading ? "..." : statistics.pendingOrders}</p>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="admin-table-section">
-          <h2>Manage Students</h2>
+      {/* QUICK ACTIONS */}
+      <section className="admin-quick-actions">
+        <h2>Quick Actions</h2>
 
-          {message && <p className="admin-success">{message}</p>}
-
-          {error && <p className="admin-error">{error}</p>}
-
-          {loading ? (
-            <p>Loading students...</p>
-          ) : (
-            <div className="admin-table-wrapper">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>USN</th>
-                    <th>Email</th>
-                    <th>Phone</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {students.length === 0 ? (
-                    <tr>
-                      <td colSpan="6">No students found.</td>
-                    </tr>
-                  ) : (
-                    students.map((student) => (
-                      <tr key={student._id}>
-                        <td>{student.name}</td>
-                        <td>{student.usn}</td>
-                        <td>{student.email}</td>
-                        <td>{student.phone || "-"}</td>
-
-                        <td>
-                          <span
-                            className={
-                              student.isActive
-                                ? "status-active"
-                                : "status-blocked"
-                            }
-                          >
-                            {student.isActive ? "Active" : "Blocked"}
-                          </span>
-                        </td>
-
-                        <td className="admin-actions">
-                          <button
-                            onClick={() => updateStatus(student)}
-                            className="block-button"
-                          >
-                            {student.isActive ? "Block" : "Unblock"}
-                          </button>
-
-                          <button
-                            onClick={() => deleteStudent(student)}
-                            className="delete-button"
-                          >
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+        <div className="quick-actions-grid">
+          <Link to="/admin/add-product" className="quick-action-card">
+            <span>➕</span>
+            <div>
+              <h3>Add Product</h3>
+              <p>Add a new product to StudentMart</p>
             </div>
-          )}
-        </section>
-      </main>
+          </Link>
+
+          <Link to="/admin/products" className="quick-action-card">
+            <span>📦</span>
+            <div>
+              <h3>Manage Products</h3>
+              <p>View and manage available products</p>
+            </div>
+          </Link>
+
+          <Link to="/admin/users" className="quick-action-card">
+            <span>👥</span>
+            <div>
+              <h3>Manage Students</h3>
+              <p>View and manage student accounts</p>
+            </div>
+          </Link>
+
+          <Link to="/admin/orders" className="quick-action-card">
+            <span>🛍️</span>
+            <div>
+              <h3>Manage Orders</h3>
+              <p>View and update customer orders</p>
+            </div>
+          </Link>
+        </div>
+      </section>
+
+      {/* RECENT ORDERS */}
+      <section className="admin-recent-orders">
+        <div className="recent-orders-header">
+          <div>
+            <h2>Recent Orders</h2>
+            <p>Latest five orders placed by students</p>
+          </div>
+
+          <Link to="/admin/orders" className="view-all-orders">
+            View All
+          </Link>
+        </div>
+
+        {loading ? (
+          <p className="dashboard-message">Loading recent orders...</p>
+        ) : recentOrders.length === 0 ? (
+          <p className="dashboard-message">No orders found.</p>
+        ) : (
+          <div className="recent-orders-table-wrapper">
+            <table className="recent-orders-table">
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Student Name</th>
+                  <th>Amount</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {recentOrders.map((order) => (
+                  <tr key={order._id}>
+                    <td title={order._id}>
+                      #{order._id.slice(-8).toUpperCase()}
+                    </td>
+
+                    <td>{order.student?.name || "Student unavailable"}</td>
+
+                    <td>{formatAmount(order.totalAmount)}</td>
+
+                    <td>{formatDate(order.createdAt)}</td>
+
+                    <td>
+                      <span
+                        className={`recent-order-status ${String(
+                          order.status || "",
+                        ).toLowerCase()}`}
+                      >
+                        {order.status || "Unknown"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { API_URL } from "../api.js";
-import Logout from "./Logout.jsx";
 import "./Cart.css";
 
 const BACKEND_URL = API_URL.replace(/\/api\/?$/, "");
@@ -145,58 +144,16 @@ export default function Cart() {
   );
 
   return (
-    <div className="workspace cart-workspace">
-      {/* SIDEBAR */}
-      <aside className="sidebar">
-        {/* STUDENTMART BRAND - TEXT ONLY */}
-        <div
-          className="sidebar-brand-box"
-          style={{
-            background: "transparent",
-            boxShadow: "none",
-            padding: "10px 6px",
-          }}
-        >
-          <h2
-            className="sidebar-brand"
-            style={{
-              color: "#ffffff",
-              background: "transparent",
-              boxShadow: "none",
-              fontSize: "24px",
-              fontWeight: "bold",
-              margin: 0,
-            }}
-          >
-            StudentMart
-          </h2>
-        </div>
-
-        <p className="sidebar-heading">STUDENT WORKSPACE</p>
-
-        <nav className="sidebar-nav">
-          <Link to="/dashboard">📊 Dashboard</Link>
-
-          <Link to="/profile">👤 My Profile</Link>
-
-          <Link to="/products">📦 View Products</Link>
-
-          <Link to="/add-product">➕ Add Product</Link>
-
-          <Link to="/cart" className="active">
-            🛒 Shopping Cart ({cartCount})
-          </Link>
-
-          <Link to="/my-orders">📋 My Orders</Link>
-        </nav>
-
-        <div className="sidebar-logout">
-          <Logout />
-        </div>
-      </aside>
-
-      {/* MAIN CONTENT */}
-      <main className="workspace-content cart-content">
+    <div className="cart-workspace">
+      <main
+        className="workspace-content cart-content"
+        style={{
+          marginLeft: 0,
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+        }}
+      >
         <div className="topbar">
           <div>
             <span className="cart-eyebrow">STUDENT MARKETPLACE</span>
@@ -312,7 +269,6 @@ export default function Cart() {
               {/* TOTAL */}
               <div className="cart-total">
                 <span>Total Price:</span>
-
                 <strong>₹{total.toFixed(2)}</strong>
               </div>
 

@@ -9,6 +9,7 @@ import authRoutes from "./routes/auth1.js";
 import studentRoutes from "./routes/student.js";
 import productRoutes from "./routes/productRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
+import adminDashboardRoutes from "./routes/adminDashboard.js";
 
 dotenv.config();
 
@@ -56,6 +57,9 @@ app.use("/api/auth", authRoutes);
 app.use("/api/student", studentRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/orders", orderRoutes);
+
+// ADMIN DASHBOARD ROUTE
+app.use("/api/admin/dashboard", adminDashboardRoutes);
 
 // 404 ROUTE
 app.use((req, res) => {

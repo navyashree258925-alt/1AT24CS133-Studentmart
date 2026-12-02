@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api, API_URL } from "../api.js";
-import Logout from "./Logout.jsx";
 import "./Products.css";
 
 const BACKEND_URL = API_URL.replace(/\/api\/?$/, "");
 
-// Backup images for products
 function getFallbackImage(product) {
   const name = String(product.name || "").toLowerCase();
 
@@ -29,7 +27,6 @@ function getFallbackImage(product) {
   return "";
 }
 
-// Get complete product image URL
 function getProductImage(product) {
   const savedImage = String(product.imageUrl || "").trim();
 
@@ -48,16 +45,22 @@ function getProductImage(product) {
   return getFallbackImage(product);
 }
 
-// Get actual MongoDB price
 function getProductPrice(product) {
   const price = Number(product.price);
   return Number.isFinite(price) ? price : 0;
 }
 
+function cleanVoiceSearch(text) {
+  return text
+    .trim()
+    .replace(/^(please\s+)?(search\s+for|search|find|show\s+me|show)\s+/i, "")
+    .trim();
+}
+
 export default function Products() {
   const location = useLocation();
+  const recognitionRef = useRef(null);
 
-  // Identify logged-in user
   const [userRole] = useState(() => {
     try {
       const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -67,7 +70,7 @@ export default function Products() {
     }
   });
 
-  const isAdmin = userRole === "admin";
+  const isAdmin = userRole.toLowerCase() === "admin";
 
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
@@ -77,8 +80,13 @@ export default function Products() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [deletingId, setDeletingId] = useState("");
+  const [isListening, setIsListening] = useState(false);
 
-  // Load products from MongoDB
+  const SpeechRecognition =
+    typeof window !== "undefined"
+      ? window.SpeechRecognition || window.webkitSpeechRecognition
+      : null;
+
   useEffect(() => {
     let active = true;
 
@@ -116,7 +124,24 @@ export default function Products() {
     };
   }, [location.key]);
 
-  // Get categories
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.onerror = null;
+
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // Recognition may already be stopped.
+        }
+
+        recognitionRef.current = null;
+      }
+    };
+  }, []);
+
   const categories = useMemo(() => {
     return [
       "All",
@@ -124,7 +149,6 @@ export default function Products() {
     ];
   }, [products]);
 
-  // Search, filter and sort products
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
@@ -149,12 +173,76 @@ export default function Products() {
     return result;
   }, [products, search, category, sort]);
 
-  // Add product to cart
+  function startVoiceSearch() {
+    if (!SpeechRecognition) {
+      setMessage(
+        "Voice search is not supported in this browser. Please use Google Chrome or Microsoft Edge.",
+      );
+      return;
+    }
+
+    if (isListening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+
+      recognition.lang = "en-IN";
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        setMessage("Listening... Speak the product name.");
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        const productName = cleanVoiceSearch(transcript);
+
+        if (productName) {
+          setSearch(productName);
+          setMessage(`Voice search: ${productName}`);
+        } else {
+          setMessage("No product name detected. Please try again.");
+        }
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error === "not-allowed") {
+          setMessage(
+            "Microphone permission denied. Please allow microphone access in your browser.",
+          );
+        } else if (event.error === "no-speech") {
+          setMessage("No speech detected. Please try again.");
+        } else {
+          setMessage("Voice search failed. Please try again.");
+        }
+
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      setMessage("Unable to start voice search. Please try again.");
+    }
+  }
+
   function addToCart(product) {
     try {
       const savedCart = JSON.parse(localStorage.getItem("cart") || "[]");
       const cart = Array.isArray(savedCart) ? savedCart : [];
       const existingItem = cart.find((item) => item._id === product._id);
+
       const productImage = getProductImage(product);
 
       if (existingItem) {
@@ -174,6 +262,7 @@ export default function Products() {
       }
 
       localStorage.setItem("cart", JSON.stringify(cart));
+
       setMessage(`${product.name} added to cart successfully!`);
 
       window.dispatchEvent(new Event("cartUpdated"));
@@ -185,7 +274,6 @@ export default function Products() {
     }
   }
 
-  // DELETE PRODUCT - ADMIN ONLY
   async function handleDeleteProduct(product) {
     if (!isAdmin) {
       setError("Only Admin users can delete products.");
@@ -219,7 +307,6 @@ export default function Products() {
     }
   }
 
-  // Handle broken images
   function handleImageError(event, product) {
     const image = event.currentTarget;
 
@@ -246,226 +333,214 @@ export default function Products() {
   }
 
   return (
-    <div className="workspace products-workspace">
-      {/* SIDEBAR */}
-      <aside className="sidebar">
-        {/* STUDENTMART BRAND - NO S LOGO */}
-        <div
-          className="sidebar-brand-box"
-          style={{
-            background: "transparent",
-            boxShadow: "none",
-            padding: "10px 6px",
-          }}
-        >
-          <h2
-            className="sidebar-brand"
+    <main
+      className="workspace-content products-content"
+      style={{
+        marginLeft: 0,
+        width: "100%",
+        maxWidth: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
+      }}
+    >
+      <header className="products-header">
+        <div>
+          <span className="products-eyebrow">STUDENTMART</span>
+          <h1>Available Products</h1>
+          <p>Find the stationery and study products you need.</p>
+        </div>
+
+        {isAdmin && (
+          <Link
+            to="/admin/add-product"
+            className="product-cart-button"
             style={{
-              color: "#ffffff",
-              background: "transparent",
-              boxShadow: "none",
-              fontSize: "24px",
-              fontWeight: "bold",
-              margin: 0,
+              textDecoration: "none",
+              padding: "12px 18px",
+              display: "inline-block",
             }}
           >
-            StudentMart
-          </h2>
-        </div>
-
-        <p className="sidebar-heading">MENU</p>
-
-        <nav className="sidebar-nav">
-          <Link to="/dashboard">Dashboard</Link>
-          <Link to="/profile">My Profile</Link>
-          <Link to="/edit-profile">Edit Profile</Link>
-
-          <Link to="/products" className="active">
-            Products
+            + Add Product
           </Link>
+        )}
+      </header>
 
-          {isAdmin && <Link to="/add-product">Add Product</Link>}
+      <div className="products-toolbar">
+        <div
+          className="search-box"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          }}
+        >
+          <span>⌕</span>
 
-          <Link to="/cart">Shopping Cart</Link>
-        </nav>
+          <input
+            type="text"
+            placeholder="Search products..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{
+              flex: 1,
+              minWidth: 0,
+            }}
+          />
 
-        <div className="sidebar-logout">
-          <Logout />
-        </div>
-      </aside>
-
-      {/* MAIN CONTENT */}
-      <main className="workspace-content products-content">
-        <header className="products-header">
-          <div>
-            <span className="products-eyebrow">STUDENTMART</span>
-            <h1>Available Products</h1>
-            <p>Find the stationery and study products you need.</p>
-          </div>
-
-          {isAdmin && (
-            <Link
-              to="/add-product"
-              className="product-cart-button"
-              style={{
-                textDecoration: "none",
-                padding: "12px 18px",
-                display: "inline-block",
-              }}
-            >
-              + Add Product
-            </Link>
-          )}
-        </header>
-
-        {/* SEARCH AND FILTERS */}
-        <div className="products-toolbar">
-          <div className="search-box">
-            <span>⌕</span>
-            <input
-              type="text"
-              placeholder="Search products..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
+          <button
+            type="button"
+            onClick={startVoiceSearch}
+            title={
+              isListening ? "Stop voice search" : "Search using your voice"
+            }
+            aria-label={
+              isListening ? "Stop voice search" : "Start voice search"
+            }
+            style={{
+              border: "none",
+              background: isListening ? "#dc2626" : "#064c50",
+              color: "white",
+              borderRadius: "8px",
+              padding: "9px 12px",
+              cursor: "pointer",
+              fontSize: "18px",
+              flexShrink: 0,
+            }}
           >
-            {categories.map((item) => (
-              <option key={item} value={item}>
-                {item === "All" ? "All Categories" : item}
-              </option>
-            ))}
-          </select>
-
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            <option value="default">Sort by Price</option>
-            <option value="low">Price: Low to High</option>
-            <option value="high">Price: High to Low</option>
-          </select>
+            {isListening ? "■" : "🎤"}
+          </button>
         </div>
 
-        {message && (
-          <div className="products-alert success-alert">{message}</div>
-        )}
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          {categories.map((item) => (
+            <option key={item} value={item}>
+              {item === "All" ? "All Categories" : item}
+            </option>
+          ))}
+        </select>
 
-        {error && <div className="products-alert error-alert">{error}</div>}
+        <select value={sort} onChange={(e) => setSort(e.target.value)}>
+          <option value="default">Sort by Price</option>
+          <option value="low">Price: Low to High</option>
+          <option value="high">Price: High to Low</option>
+        </select>
+      </div>
 
-        {/* PRODUCT COUNT */}
-        <div className="products-list-heading">
-          <div>
-            <h2>Our Products</h2>
-            <p>Browse our available products.</p>
-          </div>
+      {message && <div className="products-alert success-alert">{message}</div>}
 
-          <span>{filteredProducts.length} PRODUCTS</span>
+      {error && <div className="products-alert error-alert">{error}</div>}
+
+      <div className="products-list-heading">
+        <div>
+          <h2>Our Products</h2>
+          <p>Browse our available products.</p>
         </div>
 
-        {loading ? (
-          <p>Loading products...</p>
-        ) : error && products.length === 0 ? (
-          <p>Unable to display products.</p>
-        ) : filteredProducts.length === 0 ? (
-          <p>No products found.</p>
-        ) : (
-          <div className="product-grid">
-            {filteredProducts.map((product) => {
-              const imageUrl = getProductImage(product);
-              const inStock = Number(product.stock) > 0;
+        <span>{filteredProducts.length} PRODUCTS</span>
+      </div>
 
-              return (
-                <article className="product-card" key={product._id}>
-                  <div className="product-image-wrapper">
-                    <div
-                      className="product-placeholder"
-                      style={{ display: imageUrl ? "none" : "flex" }}
+      {loading ? (
+        <p>Loading products...</p>
+      ) : error && products.length === 0 ? (
+        <p>Unable to display products.</p>
+      ) : filteredProducts.length === 0 ? (
+        <p>No products found.</p>
+      ) : (
+        <div className="product-grid">
+          {filteredProducts.map((product) => {
+            const imageUrl = getProductImage(product);
+            const inStock = Number(product.stock) > 0;
+
+            return (
+              <article className="product-card" key={product._id}>
+                <div className="product-image-wrapper">
+                  <div
+                    className="product-placeholder"
+                    style={{
+                      display: imageUrl ? "none" : "flex",
+                    }}
+                  >
+                    <span>📦</span>
+                    <small>Image unavailable</small>
+                  </div>
+
+                  {imageUrl && (
+                    <img
+                      src={imageUrl}
+                      alt={product.name}
+                      className="product-image"
+                      loading="lazy"
+                      onError={(event) => handleImageError(event, product)}
+                    />
+                  )}
+
+                  {product.category && (
+                    <span className="product-category-label">
+                      {product.category}
+                    </span>
+                  )}
+                </div>
+
+                <div className="product-card-body">
+                  <h3 className="product-name">{product.name}</h3>
+
+                  <div className="product-price">
+                    ₹{getProductPrice(product).toFixed(2)}
+                  </div>
+
+                  <div className="product-stock-row">
+                    {inStock ? (
+                      <span className="in-stock">In Stock</span>
+                    ) : (
+                      <span className="out-stock">Out of Stock</span>
+                    )}
+                  </div>
+
+                  <div className="product-actions">
+                    <Link
+                      to={`/products/${product._id}`}
+                      className="product-details-button"
                     >
-                      <span>📦</span>
-                      <small>Image unavailable</small>
-                    </div>
+                      View Details
+                    </Link>
 
-                    {imageUrl && (
-                      <img
-                        src={imageUrl}
-                        alt={product.name}
-                        className="product-image"
-                        loading="lazy"
-                        onError={(event) => handleImageError(event, product)}
-                      />
-                    )}
-
-                    {product.category && (
-                      <span className="product-category-label">
-                        {product.category}
-                      </span>
-                    )}
+                    <button
+                      className="product-cart-button"
+                      onClick={() => addToCart(product)}
+                      disabled={!inStock}
+                    >
+                      Add to Cart
+                    </button>
                   </div>
 
-                  <div className="product-card-body">
-                    <h3 className="product-name">{product.name}</h3>
-
-                    <div className="product-price">
-                      ₹{getProductPrice(product).toFixed(2)}
-                    </div>
-
-                    <div className="product-stock-row">
-                      {inStock ? (
-                        <span className="in-stock">In Stock</span>
-                      ) : (
-                        <span className="out-stock">Out of Stock</span>
-                      )}
-                    </div>
-
-                    <div className="product-actions">
-                      <Link
-                        to={`/products/${product._id}`}
-                        className="product-details-button"
-                      >
-                        View Details
-                      </Link>
-
-                      <button
-                        className="product-cart-button"
-                        onClick={() => addToCart(product)}
-                        disabled={!inStock}
-                      >
-                        Add to Cart
-                      </button>
-                    </div>
-
-                    {/* DELETE BUTTON - ADMIN ONLY */}
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        className="product-delete-button"
-                        onClick={() => handleDeleteProduct(product)}
-                        disabled={deletingId === product._id}
-                        style={{
-                          width: "100%",
-                          marginTop: "10px",
-                          padding: "10px",
-                          backgroundColor: "#c0392b",
-                          color: "#ffffff",
-                          border: "none",
-                          borderRadius: "6px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {deletingId === product._id
-                          ? "Deleting..."
-                          : "Delete Product"}
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </main>
-    </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      className="product-delete-button"
+                      onClick={() => handleDeleteProduct(product)}
+                      disabled={deletingId === product._id}
+                      style={{
+                        width: "100%",
+                        marginTop: "10px",
+                        padding: "10px",
+                        backgroundColor: "#c0392b",
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: "6px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {deletingId === product._id
+                        ? "Deleting..."
+                        : "Delete Product"}
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </main>
   );
 }

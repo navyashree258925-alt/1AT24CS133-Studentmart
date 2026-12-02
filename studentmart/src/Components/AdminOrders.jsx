@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import api from "../api.js";
 import "./AdminOrders.css";
 
@@ -116,28 +115,8 @@ export default function AdminOrders() {
 
   return (
     <div className="orders-layout">
-      <aside className="orders-sidebar">
-        <div className="sidebar-brand">
-          <h2>StudentMart</h2>
-        </div>
-
-        <nav className="sidebar-menu">
-          <Link to="/add-product" className="sidebar-link">
-            📦 Manage Products
-          </Link>
-
-          <Link to="/admin/orders" className="sidebar-link active">
-            📋 Manage Orders
-            <span className="sidebar-count">{orders.length}</span>
-          </Link>
-
-          <Link to="/admin/users" className="sidebar-link">
-            👥 Manage Users
-          </Link>
-        </nav>
-      </aside>
-
       <main className="orders-main">
+        {/* PAGE HEADER */}
         <header className="orders-header">
           <div>
             <h1>Manage Orders</h1>
@@ -149,10 +128,11 @@ export default function AdminOrders() {
             onClick={fetchOrders}
             disabled={loading}
           >
-            ↻ Refresh
+            ↻ {loading ? "Refreshing..." : "Refresh"}
           </button>
         </header>
 
+        {/* CUSTOMER ORDERS */}
         <section className="customer-orders">
           <h2>📋 Customer Orders ({orders.length})</h2>
 

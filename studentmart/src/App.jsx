@@ -2,7 +2,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 
 // PUBLIC PAGES
 import Home from "./components/Home.jsx";
-import About from "./components/About.jsx";
+import About from "./pages/About.jsx";
 import Contact from "./components/Contact.jsx";
 import SignIn from "./components/SignIn.jsx";
 
@@ -15,7 +15,6 @@ import StudentLayout from "./components/StudentLayout.jsx";
 import Dashboard from "./components/dashboard.jsx";
 import Profile from "./components/profile.jsx";
 import Products from "./components/products.jsx";
-import ProductForm from "./components/ProductForm.jsx";
 import ProductDetails from "./components/ProductDetails.jsx";
 import Cart from "./components/Cart.jsx";
 import Checkout from "./components/Checkout.jsx";
@@ -27,6 +26,7 @@ import AdminDashboard from "./components/AdminDashboard.jsx";
 import AdminOrders from "./components/AdminOrders.jsx";
 import AdminUsers from "./components/AdminUsers.jsx";
 import AdminProducts from "./components/AdminProducts.jsx";
+import ProductForm from "./components/ProductForm.jsx";
 
 // CHECK LOGIN
 function isLoggedIn() {
@@ -37,19 +37,13 @@ function isLoggedIn() {
 function getUserRole() {
   try {
     const user = JSON.parse(localStorage.getItem("user") || "{}");
-    const student = JSON.parse(localStorage.getItem("student") || "{}");
-    const admin = JSON.parse(localStorage.getItem("admin") || "{}");
+    const role = localStorage.getItem("role") || user.role || "";
 
-    const role =
-      localStorage.getItem("role") ||
-      user.role ||
-      student.role ||
-      admin.role ||
-      "";
-
-    return String(role).toLowerCase();
+    return String(role).trim().toLowerCase();
   } catch {
-    return String(localStorage.getItem("role") || "").toLowerCase();
+    return String(localStorage.getItem("role") || "")
+      .trim()
+      .toLowerCase();
   }
 }
 
@@ -153,7 +147,6 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/products" element={<Products />} />
         <Route path="/products/:id" element={<ProductDetails />} />
-        <Route path="/add-product" element={<ProductForm />} />
         <Route path="/cart" element={<Cart />} />
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/my-orders" element={<MyOrders />} />
@@ -168,25 +161,19 @@ export default function App() {
           </AdminRoute>
         }
       >
-        {/* ADMIN OVERVIEW - FIRST PAGE AFTER ADMIN LOGIN */}
         <Route index element={<AdminDashboard />} />
 
-        {/* OLD DASHBOARD URL REDIRECT */}
         <Route path="dashboard" element={<Navigate to="/admin" replace />} />
 
-        {/* MANAGE AVAILABLE PRODUCTS */}
         <Route path="products" element={<AdminProducts />} />
 
-        {/* ADD PRODUCT */}
+        {/* ADD PRODUCT - ADMIN ONLY */}
         <Route path="add-product" element={<ProductForm />} />
 
-        {/* EDIT PRODUCT */}
+        {/* EDIT PRODUCT - ADMIN ONLY */}
         <Route path="products/:id/edit" element={<ProductForm />} />
 
-        {/* MANAGE USERS */}
         <Route path="users" element={<AdminUsers />} />
-
-        {/* MANAGE ORDERS */}
         <Route path="orders" element={<AdminOrders />} />
       </Route>
 

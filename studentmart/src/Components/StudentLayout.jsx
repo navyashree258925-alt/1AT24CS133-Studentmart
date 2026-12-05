@@ -14,9 +14,35 @@ function getCartCount() {
   }
 }
 
+function getUserRole() {
+  try {
+    const user = JSON.parse(localStorage.getItem("user") || "{}");
+    const role = localStorage.getItem("role") || user.role || "";
+
+    if (role) {
+      return role.trim().toLowerCase();
+    }
+
+    if (localStorage.getItem("admin")) {
+      return "admin";
+    }
+
+    if (localStorage.getItem("student")) {
+      return "student";
+    }
+
+    return "student";
+  } catch {
+    return "student";
+  }
+}
+
 export default function StudentLayout() {
   const navigate = useNavigate();
+
   const [cartCount, setCartCount] = useState(getCartCount);
+
+  const isAdmin = getUserRole() === "admin";
 
   useEffect(() => {
     const updateCartCount = () => {
@@ -36,7 +62,9 @@ export default function StudentLayout() {
     localStorage.removeItem("token");
     localStorage.removeItem("student");
     localStorage.removeItem("user");
+    localStorage.removeItem("admin");
     localStorage.removeItem("role");
+
     navigate("/signin");
   };
 
@@ -44,7 +72,11 @@ export default function StudentLayout() {
     { name: "Dashboard", path: "/dashboard", icon: "🏠" },
     { name: "My Profile", path: "/profile", icon: "👤" },
     { name: "Available Products", path: "/products", icon: "🛍️" },
-    { name: "Add Product", path: "/add-product", icon: "➕" },
+
+    ...(isAdmin
+      ? [{ name: "Add Product", path: "/add-product", icon: "➕" }]
+      : []),
+
     { name: "Shopping Cart", path: "/cart", icon: "🛒" },
     { name: "My Orders", path: "/my-orders", icon: "📦" },
   ];

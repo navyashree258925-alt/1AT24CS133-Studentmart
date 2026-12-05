@@ -15,7 +15,7 @@ export default function AdminLayout() {
 
   const menuItems = [
     { name: "Dashboard", path: "/admin", icon: "🏠", end: true },
-    { name: "Admin Dashboard", path: "/admin/users", icon: "👥" },
+    { name: "Manage Users", path: "/admin/users", icon: "👥" },
     { name: "Add Product", path: "/admin/add-product", icon: "➕" },
     { name: "Manage Products", path: "/admin/products", icon: "📦" },
     { name: "Manage Orders", path: "/admin/orders", icon: "🛒" },

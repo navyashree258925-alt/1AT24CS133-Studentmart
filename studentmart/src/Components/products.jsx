@@ -57,6 +57,15 @@ function cleanVoiceSearch(text) {
     .trim();
 }
 
+function getSavedWishlist() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("wishlist") || "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function Products() {
   const location = useLocation();
   const recognitionRef = useRef(null);
@@ -80,7 +89,9 @@ export default function Products() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [deletingId, setDeletingId] = useState("");
+  const [addingToCartId, setAddingToCartId] = useState("");
   const [isListening, setIsListening] = useState(false);
+  const [wishlist, setWishlist] = useState(getSavedWishlist);
 
   const SpeechRecognition =
     typeof window !== "undefined"
@@ -125,6 +136,20 @@ export default function Products() {
   }, [location.key]);
 
   useEffect(() => {
+    function updateWishlist() {
+      setWishlist(getSavedWishlist());
+    }
+
+    window.addEventListener("wishlistUpdated", updateWishlist);
+    window.addEventListener("storage", updateWishlist);
+
+    return () => {
+      window.removeEventListener("wishlistUpdated", updateWishlist);
+      window.removeEventListener("storage", updateWishlist);
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (recognitionRef.current) {
         recognitionRef.current.onresult = null;
@@ -141,6 +166,48 @@ export default function Products() {
       }
     };
   }, []);
+
+  function toggleWishlist(product) {
+    try {
+      const savedWishlist = getSavedWishlist();
+
+      const alreadySaved = savedWishlist.some(
+        (item) => String(item._id) === String(product._id),
+      );
+
+      let updatedWishlist;
+
+      if (alreadySaved) {
+        updatedWishlist = savedWishlist.filter(
+          (item) => String(item._id) !== String(product._id),
+        );
+
+        setMessage(`${product.name} removed from Wishlist.`);
+      } else {
+        const wishlistProduct = {
+          _id: product._id,
+          name: product.name,
+          price: getProductPrice(product),
+          stock: Number(product.stock || 0),
+          imageUrl: getProductImage(product),
+        };
+
+        updatedWishlist = [...savedWishlist, wishlistProduct];
+
+        setMessage(`${product.name} added to Wishlist!`);
+      }
+
+      localStorage.setItem("wishlist", JSON.stringify(updatedWishlist));
+      setWishlist(updatedWishlist);
+
+      window.dispatchEvent(new Event("wishlistUpdated"));
+      window.dispatchEvent(new Event("storage"));
+
+      setTimeout(() => setMessage(""), 2500);
+    } catch {
+      setMessage("Unable to update Wishlist.");
+    }
+  }
 
   const categories = useMemo(() => {
     return [
@@ -237,24 +304,47 @@ export default function Products() {
     }
   }
 
-  function addToCart(product) {
+  async function addToCart(product) {
+    if (addingToCartId) return;
+
+    if (Number(product.stock) <= 0) {
+      setMessage("This product is out of stock.");
+      return;
+    }
+
     try {
+      setAddingToCartId(product._id);
+      setError("");
+      setMessage("");
+
+      const response = await api(`/products/${product._id}/add-to-cart`, {
+        method: "POST",
+      });
+
+      const updatedProduct = response.product;
+
+      if (!updatedProduct) {
+        throw new Error("Unable to update product stock.");
+      }
+
       const savedCart = JSON.parse(localStorage.getItem("cart") || "[]");
       const cart = Array.isArray(savedCart) ? savedCart : [];
-      const existingItem = cart.find((item) => item._id === product._id);
+
+      const existingItem = cart.find(
+        (item) => String(item._id) === String(product._id),
+      );
 
       const productImage = getProductImage(product);
 
       if (existingItem) {
         existingItem.quantity = Number(existingItem.quantity || 1) + 1;
-        existingItem.price = getProductPrice(product);
+        existingItem.price = getProductPrice(updatedProduct);
         existingItem.imageUrl = productImage;
-        existingItem.stock = Number(product.stock);
       } else {
         cart.push({
           _id: product._id,
           name: product.name,
-          price: getProductPrice(product),
+          price: getProductPrice(updatedProduct),
           stock: Number(product.stock),
           quantity: 1,
           imageUrl: productImage,
@@ -263,14 +353,26 @@ export default function Products() {
 
       localStorage.setItem("cart", JSON.stringify(cart));
 
-      setMessage(`${product.name} added to cart successfully!`);
+      setProducts((previousProducts) =>
+        previousProducts.map((item) =>
+          String(item._id) === String(updatedProduct._id)
+            ? updatedProduct
+            : item,
+        ),
+      );
+
+      setMessage(
+        `${product.name} added to cart! Remaining stock: ${updatedProduct.stock}`,
+      );
 
       window.dispatchEvent(new Event("cartUpdated"));
       window.dispatchEvent(new Event("storage"));
 
       setTimeout(() => setMessage(""), 2500);
-    } catch {
-      setMessage("Unable to add product to cart.");
+    } catch (err) {
+      setMessage(err.message || "Unable to add product to cart.");
+    } finally {
+      setAddingToCartId("");
     }
   }
 
@@ -436,7 +538,28 @@ export default function Products() {
           <p>Browse our available products.</p>
         </div>
 
-        <span>{filteredProducts.length} PRODUCTS</span>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "18px",
+            flexWrap: "wrap",
+          }}
+        >
+          <Link
+            to="/cart"
+            style={{
+              color: "#064c50",
+              fontWeight: 800,
+              textDecoration: "none",
+              fontSize: "17px",
+            }}
+          >
+            ♡ Wishlist ({wishlist.length})
+          </Link>
+
+          <span>{filteredProducts.length} PRODUCTS</span>
+        </div>
       </div>
 
       {loading ? (
@@ -449,7 +572,12 @@ export default function Products() {
         <div className="product-grid">
           {filteredProducts.map((product) => {
             const imageUrl = getProductImage(product);
-            const inStock = Number(product.stock) > 0;
+            const stockCount = Number(product.stock || 0);
+            const inStock = stockCount > 0;
+
+            const isWishlisted = wishlist.some(
+              (item) => String(item._id) === String(product._id),
+            );
 
             return (
               <article className="product-card" key={product._id}>
@@ -474,6 +602,40 @@ export default function Products() {
                     />
                   )}
 
+                  <button
+                    type="button"
+                    onClick={() => toggleWishlist(product)}
+                    title={
+                      isWishlisted ? "Remove from Wishlist" : "Add to Wishlist"
+                    }
+                    aria-label={
+                      isWishlisted
+                        ? `Remove ${product.name} from Wishlist`
+                        : `Add ${product.name} to Wishlist`
+                    }
+                    style={{
+                      position: "absolute",
+                      top: "10px",
+                      right: "10px",
+                      zIndex: 5,
+                      width: "36px",
+                      height: "36px",
+                      borderRadius: "50%",
+                      border: "none",
+                      background: "#ffffff",
+                      color: isWishlisted ? "#e53935" : "#555555",
+                      fontSize: "23px",
+                      lineHeight: 1,
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      boxShadow: "0 2px 7px rgba(0,0,0,0.18)",
+                    }}
+                  >
+                    {isWishlisted ? "♥" : "♡"}
+                  </button>
+
                   {product.category && (
                     <span className="product-category-label">
                       {product.category}
@@ -490,9 +652,9 @@ export default function Products() {
 
                   <div className="product-stock-row">
                     {inStock ? (
-                      <span className="in-stock">In Stock</span>
+                      <span className="in-stock">In Stock ({stockCount})</span>
                     ) : (
-                      <span className="out-stock">Out of Stock</span>
+                      <span className="out-stock">Out of Stock (0)</span>
                     )}
                   </div>
 
@@ -507,9 +669,13 @@ export default function Products() {
                     <button
                       className="product-cart-button"
                       onClick={() => addToCart(product)}
-                      disabled={!inStock}
+                      disabled={!inStock || addingToCartId === product._id}
                     >
-                      Add to Cart
+                      {addingToCartId === product._id
+                        ? "Adding..."
+                        : inStock
+                          ? "Add to Cart"
+                          : "Out of Stock"}
                     </button>
                   </div>
 

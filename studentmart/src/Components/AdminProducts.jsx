@@ -13,10 +13,10 @@ export default function AdminProducts() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [addingStockId, setAddingStockId] = useState("");
 
   const BACKEND_URL = API_URL.replace(/\/api\/?$/, "");
 
-  // SAME PRODUCT IMAGE HANDLING AS STUDENT PAGE
   function getFallbackProductImage(product) {
     const name = (product.name || "").trim().toLowerCase();
 
@@ -127,45 +127,53 @@ export default function AdminProducts() {
     };
   }, []);
 
-  // ADD TO CART - SAME LOGIC AS STUDENT PAGE
-  function addToCart(product) {
-    if (Number(product.stock) <= 0) {
-      setMessage("This product is currently out of stock.");
+  // ADD STOCK - ADMIN ONLY
+  async function addProducts(product) {
+    if (addingStockId) return;
+
+    const quantityInput = window.prompt(
+      `How many units of ${product.name} do you want to add?`,
+      "1",
+    );
+
+    if (quantityInput === null) return;
+
+    const quantity = Number(quantityInput);
+
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      setMessage("Please enter a valid positive whole number.");
       return;
     }
 
     try {
-      const cart = JSON.parse(localStorage.getItem("cart") || "[]");
-      const existing = cart.find((item) => item._id === product._id);
+      setAddingStockId(product._id);
+      setError("");
+      setMessage("");
 
-      if (existing) {
-        if (Number(existing.quantity) >= Number(product.stock)) {
-          setMessage("Maximum available stock reached.");
-          return;
-        }
+      const response = await api(`/products/${product._id}/restock`, {
+        method: "POST",
+        body: JSON.stringify({ quantity }),
+      });
 
-        existing.quantity = Number(existing.quantity || 0) + 1;
-        existing.name = product.name;
-        existing.price = getProductPrice(product);
-        existing.stock = Number(product.stock);
-        existing.imageUrl = getProductImage(product);
-      } else {
-        cart.push({
-          _id: product._id,
-          name: product.name,
-          price: getProductPrice(product),
-          stock: Number(product.stock),
-          imageUrl: getProductImage(product),
-          quantity: 1,
-        });
+      const updatedProduct = response.product || response;
+
+      if (!updatedProduct || updatedProduct.stock === undefined) {
+        throw new Error("Stock update response was not valid.");
       }
 
-      localStorage.setItem("cart", JSON.stringify(cart));
+      setProducts((previousProducts) =>
+        previousProducts.map((item) =>
+          String(item._id) === String(product._id) ? updatedProduct : item,
+        ),
+      );
 
-      setMessage(`${product.name} added to your cart!`);
-      setError("");
-    } catch {
-      setMessage("Unable to add product to cart.");
+      setMessage(
+        `${product.name}: ${quantity} units added successfully. New stock: ${updatedProduct.stock}`,
+      );
+    } catch (err) {
+      setError(err.message || "Unable to add product stock.");
+    } finally {
+      setAddingStockId("");
     }
   }
 
@@ -253,7 +261,6 @@ export default function AdminProducts() {
 
   return (
     <main className="workspace-content products-content admin-products-content">
-      {/* HEADER */}
       <header className="products-header">
         <div>
           <span className="products-eyebrow">STUDENT MARKETPLACE</span>
@@ -270,12 +277,10 @@ export default function AdminProducts() {
         </button>
       </header>
 
-      {/* MESSAGES */}
       {message && <div className="products-alert success-alert">{message}</div>}
 
       {error && <div className="products-alert error-alert">{error}</div>}
 
-      {/* SEARCH AND FILTERS */}
       <section className="products-toolbar">
         <div className="search-box">
           <span>⌕</span>
@@ -310,7 +315,6 @@ export default function AdminProducts() {
         </button>
       </section>
 
-      {/* PRODUCT DISPLAY */}
       {loading ? (
         <div className="products-empty">
           <h2>Loading products...</h2>
@@ -346,16 +350,15 @@ export default function AdminProducts() {
             <span>STUDENT PICKS ✦</span>
           </div>
 
-          {/* PRODUCT CARDS */}
           <div className="product-grid">
             {filteredProducts.map((product) => {
               const inStock = Number(product.stock) > 0;
               const imageUrl = getProductImage(product);
               const displayPrice = getProductPrice(product);
+              const isAdding = addingStockId === product._id;
 
               return (
                 <article className="product-card" key={product._id}>
-                  {/* PRODUCT IMAGE */}
                   <div className="product-image-wrapper">
                     <div
                       className="product-placeholder"
@@ -378,7 +381,6 @@ export default function AdminProducts() {
                     )}
                   </div>
 
-                  {/* PRODUCT DETAILS */}
                   <div className="product-card-body">
                     <h3 className="product-name">{product.name}</h3>
 
@@ -394,7 +396,6 @@ export default function AdminProducts() {
                       </span>
                     </div>
 
-                    {/* VIEW DETAILS AND ADD TO CART */}
                     <div className="product-actions">
                       <Link
                         to={`/products/${product._id}`}
@@ -406,14 +407,13 @@ export default function AdminProducts() {
                       <button
                         type="button"
                         className="product-cart-button"
-                        disabled={!inStock}
-                        onClick={() => addToCart(product)}
+                        onClick={() => addProducts(product)}
+                        disabled={isAdding}
                       >
-                        {inStock ? "Add to Cart" : "Unavailable"}
+                        {isAdding ? "Adding..." : "Add Products"}
                       </button>
                     </div>
 
-                    {/* ADMIN-ONLY DELETE BUTTON */}
                     <button
                       type="button"
                       className="admin-delete-product-button"

@@ -13,19 +13,16 @@ const router = express.Router();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Upload folder
 const uploadDirectory = path.join(__dirname, "../uploads");
 
 if (!fs.existsSync(uploadDirectory)) {
   fs.mkdirSync(uploadDirectory, { recursive: true });
 }
 
-// Escape special characters in search
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Admin-only middleware
 function adminOnly(req, res, next) {
   if (req.user?.role !== "admin") {
     return res.status(403).json({
@@ -37,7 +34,6 @@ function adminOnly(req, res, next) {
   next();
 }
 
-// Multer storage
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, uploadDirectory);
@@ -52,7 +48,6 @@ const storage = multer.diskStorage({
   },
 });
 
-// Allow image files only
 const fileFilter = (req, file, cb) => {
   const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
@@ -149,6 +144,117 @@ router.get("/:id", async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Unable to fetch product details",
+    });
+  }
+});
+
+// ADD ONE PRODUCT TO CART AND REDUCE DATABASE STOCK
+router.post("/:id/add-to-cart", authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
+    const product = await Product.findOneAndUpdate(
+      {
+        _id: id,
+        stock: { $gt: 0 },
+      },
+      {
+        $inc: { stock: -1 },
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    if (!product) {
+      const existingProduct = await Product.findById(id);
+
+      if (!existingProduct) {
+        return res.status(404).json({
+          success: false,
+          message: "Product not found.",
+        });
+      }
+
+      return res.status(409).json({
+        success: false,
+        message: "This product is out of stock.",
+        stock: existingProduct.stock,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Product added to cart successfully!",
+      product,
+    });
+  } catch (error) {
+    console.error("Add to cart stock update error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to add product to cart.",
+    });
+  }
+});
+
+// INCREASE EXISTING PRODUCT STOCK - ADMIN ONLY
+router.post("/:id/restock", authMiddleware, adminOnly, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const quantity = Number(req.body.quantity);
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid positive whole number.",
+      });
+    }
+
+    const product = await Product.findByIdAndUpdate(
+      id,
+      {
+        $inc: { stock: quantity },
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `${quantity} units added successfully.`,
+      product,
+    });
+  } catch (error) {
+    console.error("Restock product error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to increase product stock.",
     });
   }
 });
@@ -279,7 +385,6 @@ router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
       });
     }
 
-    // Delete uploaded image
     if (product.imageUrl?.startsWith("/uploads/")) {
       const imageName = path.basename(product.imageUrl);
       const imagePath = path.join(uploadDirectory, imageName);

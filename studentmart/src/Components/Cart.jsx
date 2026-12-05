@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { API_URL } from "../api.js";
 import "./Cart.css";
 
 const BACKEND_URL = API_URL.replace(/\/api\/?$/, "");
 
-// Backup images for products
 function getFallbackImage(name) {
   const productName = String(name || "").toLowerCase();
 
@@ -28,7 +27,6 @@ function getFallbackImage(name) {
   return "";
 }
 
-// Convert image path into complete URL
 function getCartImage(imageUrl, productName) {
   if (imageUrl) {
     const image = String(imageUrl).trim();
@@ -46,6 +44,16 @@ function getCartImage(imageUrl, productName) {
   return getFallbackImage(productName);
 }
 
+function getSavedWishlist() {
+  try {
+    const savedWishlist = JSON.parse(localStorage.getItem("wishlist") || "[]");
+
+    return Array.isArray(savedWishlist) ? savedWishlist : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function Cart() {
   const navigate = useNavigate();
 
@@ -58,6 +66,10 @@ export default function Cart() {
     }
   });
 
+  const [wishlist, setWishlist] = useState(getSavedWishlist);
+
+  const [message, setMessage] = useState("");
+
   const student = (() => {
     try {
       return JSON.parse(localStorage.getItem("student") || "null");
@@ -65,6 +77,21 @@ export default function Cart() {
       return null;
     }
   })();
+
+  // Listen for Wishlist changes made on the Products page.
+  useEffect(() => {
+    function updateWishlist() {
+      setWishlist(getSavedWishlist());
+    }
+
+    window.addEventListener("wishlistUpdated", updateWishlist);
+    window.addEventListener("storage", updateWishlist);
+
+    return () => {
+      window.removeEventListener("wishlistUpdated", updateWishlist);
+      window.removeEventListener("storage", updateWishlist);
+    };
+  }, []);
 
   // Save cart
   function saveCart(updatedCart) {
@@ -75,7 +102,15 @@ export default function Cart() {
     window.dispatchEvent(new Event("cartUpdated"));
   }
 
-  // Update quantity
+  // Save Wishlist
+  function saveWishlist(updatedWishlist) {
+    setWishlist(updatedWishlist);
+    localStorage.setItem("wishlist", JSON.stringify(updatedWishlist));
+
+    window.dispatchEvent(new Event("wishlistUpdated"));
+  }
+
+  // Update cart quantity
   function updateQty(id, delta) {
     const updated = cart.map((item) => {
       if (item._id !== id) return item;
@@ -99,13 +134,75 @@ export default function Cart() {
     saveCart(updated);
   }
 
-  // Remove product
+  // Remove product from cart
   function removeItem(id) {
     const updated = cart.filter((item) => item._id !== id);
     saveCart(updated);
   }
 
-  // Handle broken image and try backup image
+  // Remove product from Wishlist
+  function removeWishlistItem(id) {
+    const updated = wishlist.filter((item) => String(item._id) !== String(id));
+
+    saveWishlist(updated);
+    setMessage("Product removed from Wishlist.");
+
+    setTimeout(() => setMessage(""), 2500);
+  }
+
+  // Add Wishlist product to cart
+  function addWishlistToCart(product) {
+    try {
+      const savedCart = JSON.parse(localStorage.getItem("cart") || "[]");
+
+      const updatedCart = Array.isArray(savedCart) ? [...savedCart] : [];
+
+      const existingItem = updatedCart.find(
+        (item) => String(item._id) === String(product._id),
+      );
+
+      const stock = Number(product.stock);
+      const currentQuantity = existingItem
+        ? Number(existingItem.quantity) || 1
+        : 0;
+
+      if (Number.isFinite(stock) && stock <= currentQuantity) {
+        setMessage("Available stock limit reached.");
+        return;
+      }
+
+      if (existingItem) {
+        existingItem.quantity = currentQuantity + 1;
+        existingItem.stock = stock;
+      } else {
+        updatedCart.push({
+          _id: product._id,
+          name: product.name,
+          price: Number(product.price) || 0,
+          stock: stock,
+          quantity: 1,
+          imageUrl: product.imageUrl || "",
+        });
+      }
+
+      saveCart(updatedCart);
+
+      // Remove from Wishlist after adding to cart.
+      const updatedWishlist = wishlist.filter(
+        (item) => String(item._id) !== String(product._id),
+      );
+
+      saveWishlist(updatedWishlist);
+
+      setMessage(`${product.name} added to Shopping Cart!`);
+
+      setTimeout(() => setMessage(""), 2500);
+    } catch {
+      setMessage("Unable to add product to cart.");
+    }
+  }
+
+  // Handle broken image
   function handleImageError(event, item) {
     const image = event.currentTarget;
 
@@ -183,7 +280,6 @@ export default function Cart() {
             </div>
           ) : (
             <>
-              {/* CART ITEMS */}
               <div className="cart-items">
                 {cart.map((item) => {
                   const quantity = Number(item.quantity) || 1;
@@ -194,7 +290,6 @@ export default function Cart() {
                   return (
                     <div className="cart-row" key={item._id}>
                       <div className="cart-item-info">
-                        {/* PRODUCT IMAGE */}
                         <div className="cart-image-box">
                           {imageUrl && (
                             <img
@@ -215,7 +310,6 @@ export default function Cart() {
                           </div>
                         </div>
 
-                        {/* PRODUCT DETAILS */}
                         <div className="cart-product-details">
                           <h3>{item.name}</h3>
 
@@ -229,7 +323,6 @@ export default function Cart() {
                         </div>
                       </div>
 
-                      {/* QUANTITY AND REMOVE */}
                       <div className="cart-item-actions">
                         <div className="qty-controls">
                           <button
@@ -266,7 +359,6 @@ export default function Cart() {
                 })}
               </div>
 
-              {/* TOTAL */}
               <div className="cart-total">
                 <span>Total Price:</span>
                 <strong>₹{total.toFixed(2)}</strong>
@@ -274,7 +366,6 @@ export default function Cart() {
 
               <p className="cart-total-items">Total items: {cartCount}</p>
 
-              {/* CHECKOUT BUTTON */}
               <div style={styles.checkoutBox}>
                 <button
                   type="button"
@@ -286,6 +377,116 @@ export default function Cart() {
               </div>
             </>
           )}
+
+          {/* WISHLIST SECTION */}
+          <div style={styles.wishlistSection}>
+            <div style={styles.wishlistHeading}>
+              <div>
+                <h2 style={styles.wishlistTitle}>♡ My Wishlist</h2>
+
+                <p style={styles.wishlistSubtitle}>
+                  Products you have saved for later.
+                </p>
+              </div>
+
+              <span style={styles.wishlistCount}>
+                {wishlist.length} {wishlist.length === 1 ? "Item" : "Items"}
+              </span>
+            </div>
+
+            {message && (
+              <div className="products-alert success-alert">{message}</div>
+            )}
+
+            {wishlist.length === 0 ? (
+              <div style={styles.wishlistEmpty}>
+                <div style={{ fontSize: "35px" }}>♡</div>
+
+                <h3>Your Wishlist is empty</h3>
+
+                <p>Click the heart on a product to save it here.</p>
+
+                <Link
+                  to="/products"
+                  className="btn-banner"
+                  style={{ display: "inline-block" }}
+                >
+                  Explore Products
+                </Link>
+              </div>
+            ) : (
+              <div style={styles.wishlistItems}>
+                {wishlist.map((item) => {
+                  const imageUrl = getCartImage(item.imageUrl, item.name);
+
+                  const price = Number(item.price) || 0;
+                  const stock = Number(item.stock);
+                  const inStock = stock > 0;
+
+                  return (
+                    <div key={item._id} style={styles.wishlistRow}>
+                      <div style={styles.wishlistProduct}>
+                        <div style={styles.wishlistImageBox}>
+                          {imageUrl && (
+                            <img
+                              src={imageUrl}
+                              alt={item.name}
+                              style={styles.wishlistImage}
+                              onError={(event) => handleImageError(event, item)}
+                            />
+                          )}
+
+                          <div
+                            className="cart-img-placeholder"
+                            style={{
+                              display: imageUrl ? "none" : "flex",
+                            }}
+                          >
+                            📦
+                          </div>
+                        </div>
+
+                        <div style={styles.wishlistDetails}>
+                          <h3>{item.name}</h3>
+
+                          <strong>₹{price.toFixed(2)}</strong>
+
+                          <p
+                            style={{
+                              color: inStock ? "#15803d" : "#dc2626",
+                              margin: "5px 0",
+                              fontSize: "13px",
+                            }}
+                          >
+                            {inStock ? `In Stock: ${stock}` : "Out of Stock"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div style={styles.wishlistActions}>
+                        <button
+                          type="button"
+                          style={styles.addWishlistButton}
+                          onClick={() => addWishlistToCart(item)}
+                          disabled={!inStock}
+                        >
+                          Add to Cart
+                        </button>
+
+                        <button
+                          type="button"
+                          style={styles.removeWishlistButton}
+                          onClick={() => removeWishlistItem(item._id)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </main>
     </div>
@@ -307,6 +508,121 @@ const styles = {
     borderRadius: "9px",
     fontSize: "16px",
     fontWeight: "bold",
+    cursor: "pointer",
+  },
+
+  wishlistSection: {
+    marginTop: "35px",
+    paddingTop: "25px",
+    borderTop: "1px solid #e5e7eb",
+  },
+
+  wishlistHeading: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "12px",
+    flexWrap: "wrap",
+    marginBottom: "20px",
+  },
+
+  wishlistTitle: {
+    margin: 0,
+    fontSize: "22px",
+    color: "#064c50",
+  },
+
+  wishlistSubtitle: {
+    margin: "6px 0 0",
+    color: "#777",
+    fontSize: "14px",
+  },
+
+  wishlistCount: {
+    background: "#fce7f3",
+    color: "#be185d",
+    padding: "7px 13px",
+    borderRadius: "20px",
+    fontSize: "13px",
+    fontWeight: "bold",
+  },
+
+  wishlistEmpty: {
+    textAlign: "center",
+    padding: "30px 15px",
+    background: "#fafafa",
+    borderRadius: "10px",
+  },
+
+  wishlistItems: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "15px",
+  },
+
+  wishlistRow: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "15px",
+    flexWrap: "wrap",
+    padding: "15px",
+    border: "1px solid #e5e7eb",
+    borderRadius: "10px",
+  },
+
+  wishlistProduct: {
+    display: "flex",
+    alignItems: "center",
+    gap: "15px",
+    flex: "1 1 220px",
+    minWidth: 0,
+  },
+
+  wishlistImageBox: {
+    width: "85px",
+    height: "85px",
+    flexShrink: 0,
+    borderRadius: "8px",
+    overflow: "hidden",
+    background: "#f5f5f5",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  wishlistImage: {
+    width: "100%",
+    height: "100%",
+    objectFit: "contain",
+  },
+
+  wishlistDetails: {
+    minWidth: 0,
+  },
+
+  wishlistActions: {
+    display: "flex",
+    gap: "8px",
+    flexWrap: "wrap",
+  },
+
+  addWishlistButton: {
+    background: "#064c50",
+    color: "#ffffff",
+    border: "none",
+    padding: "10px 14px",
+    borderRadius: "7px",
+    cursor: "pointer",
+    fontWeight: "bold",
+  },
+
+  removeWishlistButton: {
+    background: "#ffffff",
+    color: "#dc2626",
+    border: "1px solid #dc2626",
+    padding: "10px 14px",
+    borderRadius: "7px",
     cursor: "pointer",
   },
 };

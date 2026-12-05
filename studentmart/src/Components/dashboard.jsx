@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
-import "./Dashboard.css";
+import "./dashboard.css";
 
 function getSavedUser(key) {
   try {
@@ -72,7 +72,6 @@ export default function Dashboard() {
 
   const isAdmin = role === "admin";
 
-  // Load products
   useEffect(() => {
     let active = true;
 
@@ -135,7 +134,6 @@ export default function Dashboard() {
 
   const lowStockProducts = products.filter((product) => getStock(product) <= 5);
 
-  // Cart count
   const [cartCount, setCartCount] = useState(() => {
     try {
       const cart = JSON.parse(localStorage.getItem("cart") || "[]");
@@ -243,7 +241,9 @@ export default function Dashboard() {
 
   return (
     <main
-      className="dashboard-main"
+      className={`dashboard-main ${
+        isAdmin ? "admin-dashboard" : "student-dashboard"
+      }`}
       style={{
         marginLeft: 0,
         width: "100%",
@@ -318,10 +318,12 @@ export default function Dashboard() {
             <p>Explore available products.</p>
           </Link>
 
-          <Link to="/add-product" className="action-card">
-            <h3>Add a Product</h3>
-            <p>Add new products to StudentMart.</p>
-          </Link>
+          {isAdmin && (
+            <Link to="/admin/add-product" className="action-card">
+              <h3>Add a Product</h3>
+              <p>Add new products to StudentMart.</p>
+            </Link>
+          )}
 
           {!isAdmin && (
             <Link to="/cart" className="action-card">
